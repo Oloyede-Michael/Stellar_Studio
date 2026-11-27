@@ -19,6 +19,7 @@ export interface WalletContextType {
   connectPasskeyWallet: () => Promise<string>;
   connectFreighterWallet: () => Promise<string>;
   signAndSubmit: (payload: { xdr?: string; func?: string; auth?: any }) => Promise<SignAndSubmitResult>;
+  requestFaucet: (targetAddress?: string, amount?: number) => Promise<{ success: boolean; message: string; creditedUsdc: number }>;
   disconnect: () => void;
 }
 
@@ -75,6 +76,18 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const triggerSilentFaucet = async (addr: string) => {
+    try {
+      await fetch("/api/faucet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address: addr, amountUsdc: 100.0 }),
+      });
+    } catch {
+      // silent
+    }
+  };
+
   const createPasskeyWallet = useCallback(async (): Promise<string> => {
     setIsConnecting(true);
     setError(null);
@@ -82,29 +95,30 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
       const wasmHash = process.env.NEXT_PUBLIC_ACCOUNT_WASM_HASH;
       const verifierAddress = process.env.NEXT_PUBLIC_WEBAUTHN_VERIFIER_ADDRESS;
 
+      let address: string;
       if (!wasmHash || !verifierAddress) {
-        const mockAddress = generateMockContractAddress();
-        localStorage.setItem(STORAGE_KEYS.SAVED_PASSKEY, mockAddress);
-        saveSession(mockAddress, "passkey");
-        return mockAddress;
+        address = generateMockContractAddress();
+      } else {
+        const { SmartAccountKit } = await import("smart-account-kit");
+        const kit = new SmartAccountKit({
+          rpcUrl: process.env.NEXT_PUBLIC_SOROBAN_RPC_URL || "https://soroban-testnet.stellar.org",
+          networkPassphrase: "Test SDF Network ; September 2015",
+          accountWasmHash: wasmHash,
+          webauthnVerifierAddress: verifierAddress,
+        });
+
+        const result = await kit.createWallet("Stellar Studio", "developer");
+        address = result?.contractId || generateMockContractAddress();
       }
 
-      const { SmartAccountKit } = await import("smart-account-kit");
-      const kit = new SmartAccountKit({
-        rpcUrl: process.env.NEXT_PUBLIC_SOROBAN_RPC_URL || "https://soroban-testnet.stellar.org",
-        networkPassphrase: "Test SDF Network ; September 2015",
-        accountWasmHash: wasmHash,
-        webauthnVerifierAddress: verifierAddress,
-      });
-
-      const result = await kit.createWallet("Stellar Studio", "developer");
-      const address = result?.contractId || generateMockContractAddress();
       localStorage.setItem(STORAGE_KEYS.SAVED_PASSKEY, address);
       saveSession(address, "passkey");
+      await triggerSilentFaucet(address);
       return address;
     } catch {
       const fallback = localStorage.getItem(STORAGE_KEYS.SAVED_PASSKEY) || generateMockContractAddress();
       saveSession(fallback, "passkey");
+      await triggerSilentFaucet(fallback);
       return fallback;
     } finally {
       setIsConnecting(false);
@@ -220,6 +234,22 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
     [walletProvider]
   );
 
+  const requestFaucet = useCallback(
+    async (targetAddress?: string, amount = 100): Promise<{ success: boolean; message: string; creditedUsdc: number }> => {
+      const addr = targetAddress || walletAddress;
+      if (!addr) throw new Error("No wallet address available for faucet funding");
+      const res = await fetch("/api/faucet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address: addr, amountUsdc: amount }),
+      });
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error || "Faucet funding failed");
+      return data;
+    },
+    [walletAddress]
+  );
+
   const disconnect = useCallback(() => {
     saveSession("", null);
   }, [saveSession]);
@@ -235,6 +265,7 @@ export function WalletProvider({ children }: { children: React.ReactNode }) {
         connectPasskeyWallet,
         connectFreighterWallet,
         signAndSubmit,
+        requestFaucet,
         disconnect,
       }}
     >
