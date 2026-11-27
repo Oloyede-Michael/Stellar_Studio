@@ -4,9 +4,11 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
 import { PasskeyModal } from "@/components/passkey-modal";
-import { ArrowRight, Fingerprint, Sparkles, PlayCircle, Rocket } from "lucide-react";
+import { ArrowRight, Fingerprint, Sparkles, PlayCircle, Rocket, Wallet } from "lucide-react";
+import { useWallet } from "@/context/WalletContext";
 
 export default function EntryPage() {
+  const { walletAddress } = useWallet();
   const [modalOpen, setModalOpen] = useState(false);
   const [authMode, setAuthMode] = useState<"signup" | "signin">("signup");
 
@@ -14,6 +16,10 @@ export default function EntryPage() {
     setAuthMode(mode);
     setModalOpen(true);
   };
+
+  const truncated = walletAddress
+    ? `${walletAddress.substring(0, 4)}...${walletAddress.substring(walletAddress.length - 4)}`
+    : null;
 
   return (
     <div className="relative min-h-screen bg-[#000000] text-[#EDEDED] flex flex-col selection:bg-white/20 selection:text-white">
@@ -30,22 +36,33 @@ export default function EntryPage() {
         </div>
 
         <div className="flex items-center gap-3">
-          <button
-            onClick={() => openAuth("signin")}
-            className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-neutral-200 transition-colors hover:bg-white/[0.08]"
-          >
-            <Fingerprint className="h-3.5 w-3.5 text-neutral-400" />
-            <span>Sign In</span>
-          </button>
+          {truncated ? (
+            <Link
+              href="/dashboard"
+              className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs font-mono text-neutral-200 transition-colors hover:bg-white/[0.08]"
+            >
+              <span className="text-[#888888]">Connected:</span>
+              <span>{truncated}</span>
+              <ArrowRight className="h-3 w-3" />
+            </Link>
+          ) : (
+            <button
+              onClick={() => openAuth("signin")}
+              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-neutral-200 transition-colors hover:bg-white/[0.08]"
+            >
+              <Fingerprint className="h-3.5 w-3.5 text-neutral-400" />
+              <span>Sign In</span>
+            </button>
+          )}
         </div>
       </header>
 
       <main className="relative z-10 mx-auto flex flex-1 w-full max-w-6xl flex-col justify-center px-6 py-20 lg:py-28">
         <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs text-neutral-400">
-            <span className="font-mono text-[11px] text-neutral-300">AI No-Code Studio</span>
+            <span className="font-mono text-[11px] text-neutral-300">Smart Wallets & Freighter</span>
             <span className="h-3 w-px bg-white/10" />
-            <span>Powered by Soroban smart contracts</span>
+            <span>Passkey native or browser extension</span>
           </div>
 
           <h1 className="text-4xl font-medium tracking-tight text-[#EDEDED] sm:text-6xl sm:leading-[1.1]">
@@ -70,7 +87,8 @@ export default function EntryPage() {
               onClick={() => openAuth("signin")}
               className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-5 text-sm font-medium text-neutral-200 transition-colors hover:bg-white/[0.08]"
             >
-              <span>Sign In</span>
+              <Wallet className="h-4 w-4 text-neutral-400" />
+              <span>Sign In with Wallet</span>
             </button>
           </div>
 
