@@ -1,24 +1,27 @@
-export type AgreementStatus = "Settled" | "Locked" | "Pending" | "Draft";
+export type BuildStageStatus = "waiting" | "in_progress" | "completed";
 
-export interface Agreement {
-  id: string;
-  vaultId: string;
-  title: string;
-  counterpartyName: string;
-  counterpartyAddress: string;
-  amount: number;
-  status: AgreementStatus;
-  createdAt: string;
-  settledAt?: string;
-  milestoneDescription: string;
-  txHash: string;
-  verificationMethod: string;
+export interface BuildStage {
+  id: number;
+  label: string;
+  status: BuildStageStatus;
 }
 
-export interface MetricSummary {
-  totalLocked: number;
-  availableBalance: number;
-  completedSettlements: number;
-  activeCount: number;
-  settledCount: number;
+export type TemplateType = "membership" | "checkout" | "split";
+
+export interface GeneratedApp {
+  id: string;
+  type: TemplateType;
+  title: string;
+  tagline: string;
+  description: string;
+  asset: string;
+  amount: number;
+  billingType: string;
+  contractId: string;
+  contractName: string;
+  functionName: string;
+  functionArgs: string;
+  simulationExplanation: string;
+  shareableUrl: string;
+  contractCodeSnippet: string;
 }
