@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Geist, Geist_Mono } from "next/font/google";
 import "./globals.css";
+import { WalletProvider } from "@/context/WalletContext";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -13,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Stellar Studio | Programmable Settlement Protocol",
-  description: "Next-generation escrow, milestone verification, and instant digital dollar settlements.",
+  title: "Stellar Studio | Turn plain-English ideas into live Stellar apps",
+  description: "Autonomous no-code builder for Stellar & Soroban smart contracts with pre-transaction simulation.",
 };
 
 export default function RootLayout({
@@ -28,7 +29,7 @@ export default function RootLayout({
       className={`${geistSans.variable} ${geistMono.variable} h-full antialiased dark`}
     >
       <body className="min-h-full flex flex-col bg-black text-[#EDEDED] antialiased selection:bg-white/20 selection:text-white">
-        {children}
+        <WalletProvider>{children}</WalletProvider>
       </body>
     </html>
   );
