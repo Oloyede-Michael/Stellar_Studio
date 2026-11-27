@@ -4,7 +4,7 @@ import React, { useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
 import { PasskeyModal } from "@/components/passkey-modal";
-import { ArrowRight, Fingerprint, Lock, ShieldCheck, Zap } from "lucide-react";
+import { ArrowRight, Fingerprint, Sparkles, PlayCircle, Rocket } from "lucide-react";
 
 export default function EntryPage() {
   const [modalOpen, setModalOpen] = useState(false);
@@ -43,17 +43,17 @@ export default function EntryPage() {
       <main className="relative z-10 mx-auto flex flex-1 w-full max-w-6xl flex-col justify-center px-6 py-20 lg:py-28">
         <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs text-neutral-400">
-            <span className="font-mono text-[11px] text-neutral-300">Passkey Native</span>
+            <span className="font-mono text-[11px] text-neutral-300">AI No-Code Studio</span>
             <span className="h-3 w-px bg-white/10" />
-            <span>Hardware biometric escrow authentication</span>
+            <span>Powered by Soroban smart contracts</span>
           </div>
 
           <h1 className="text-4xl font-medium tracking-tight text-[#EDEDED] sm:text-6xl sm:leading-[1.1]">
-            Programmable Escrow for Modern Commerce
+            Turn plain-English ideas into live Stellar apps.
           </h1>
 
-          <p className="mt-6 max-w-xl text-base text-[#888888] sm:text-lg">
-            Lock funds securely in automated vaults and release payments instantly when agreed project milestones are verified.
+          <p className="mt-6 max-w-2xl text-base text-[#888888] sm:text-lg">
+            Describe a payment or membership experience. Stellar Studio generates the app, explains every transaction before you sign, and deploys to Testnet.
           </p>
 
           <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row">
@@ -70,12 +70,12 @@ export default function EntryPage() {
               onClick={() => openAuth("signin")}
               className="inline-flex h-11 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-5 text-sm font-medium text-neutral-200 transition-colors hover:bg-white/[0.08]"
             >
-              <span>Sign In with Passkey</span>
+              <span>Sign In</span>
             </button>
           </div>
 
           <p className="mt-3 font-mono text-[11px] text-neutral-500">
-            No seed phrases or passwords required · Hardware security secured
+            Passkey authentication · Automated smart contracts · Simulated pre-execution
           </p>
         </div>
 
@@ -83,37 +83,37 @@ export default function EntryPage() {
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             <div className="spotlight-card rounded-xl p-6 transition-colors hover:bg-[#111111]">
               <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.02]">
-                <Lock className="h-4 w-4 text-white" />
+                <Sparkles className="h-4 w-4 text-white" />
               </div>
               <h2 className="text-sm font-medium tracking-tight text-[#EDEDED]">
-                1. Fund Vault
+                1. Describe Your Idea
               </h2>
               <p className="mt-2 text-xs leading-relaxed text-[#888888]">
-                Deposit digital dollars into an autonomous single-purpose vault. Capital remains cryptographically guarded with zero custodial counterparty risk.
+                Type your payment flow in natural language. Our specialized agent synthesizes UI components and compiles Soroban smart contract logic on the fly.
               </p>
             </div>
 
             <div className="spotlight-card rounded-xl p-6 transition-colors hover:bg-[#111111]">
               <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.02]">
-                <ShieldCheck className="h-4 w-4 text-white" />
+                <PlayCircle className="h-4 w-4 text-white" />
               </div>
               <h2 className="text-sm font-medium tracking-tight text-[#EDEDED]">
-                2. Verify Milestone
+                2. Preview & Simulate
               </h2>
               <p className="mt-2 text-xs leading-relaxed text-[#888888]">
-                Counterparties submit objective deliverables. Multi-party passkey signatures or automated verification proofs validate completion.
+                Test the interactive application with real-time transaction simulation. Understand exact balance changes and fees before committing a signature.
               </p>
             </div>
 
             <div className="spotlight-card rounded-xl p-6 transition-colors hover:bg-[#111111]">
               <div className="mb-4 flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.08] bg-white/[0.02]">
-                <Zap className="h-4 w-4 text-white" />
+                <Rocket className="h-4 w-4 text-white" />
               </div>
               <h2 className="text-sm font-medium tracking-tight text-[#EDEDED]">
-                3. Instant Payout
+                3. Deploy to Stellar
               </h2>
               <p className="mt-2 text-xs leading-relaxed text-[#888888]">
-                Once verified, settlement executes in sub-second finality directly to recipient accounts with definitive digital receipts.
+                Instantly deploy to Stellar Testnet with a shareable public URL and public explorer receipt. Zero server hosting or devops required.
               </p>
             </div>
           </div>
@@ -122,9 +122,9 @@ export default function EntryPage() {
 
       <footer className="relative z-10 mx-auto w-full max-w-6xl border-t border-white/[0.08] px-6 py-6 text-center">
         <div className="flex flex-col items-center justify-between gap-4 text-xs text-[#888888] sm:flex-row">
-          <p>© 2026 Stellar Studio. Enterprise settlement infrastructure.</p>
+          <p>© 2026 Stellar Studio. Autonomous Soroban application builder.</p>
           <div className="flex items-center gap-6 font-mono text-[11px]">
-            <span className="text-neutral-500">Network: Public Testnet</span>
+            <span className="text-neutral-500">Stellar Testnet RPC</span>
             <Link href="/dashboard" className="text-neutral-400 hover:text-white transition-colors">
               Direct Workspace Access →
             </Link>
