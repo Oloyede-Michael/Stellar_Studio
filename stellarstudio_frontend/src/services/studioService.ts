@@ -76,7 +76,16 @@ export class MockStudioService implements IStudioService {
     return this.readStorage<number>(STORAGE_KEYS.BALANCE, this.initialBalance);
   }
 
-  async addTestFunds(_walletAddress: string, amount = 2500): Promise<number> {
+  async addTestFunds(_walletAddress: string, amount = 100): Promise<number> {
+    try {
+      await fetch("/api/faucet", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ address: _walletAddress, amountUsdc: amount }),
+      });
+    } catch {
+      // ignore
+    }
     const current = await this.getBalance(_walletAddress);
     const updated = current + amount;
     this.writeStorage(STORAGE_KEYS.BALANCE, updated);
