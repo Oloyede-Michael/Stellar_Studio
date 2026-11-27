@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useState, useEffect } from "react";
-import { X, Check, CheckCircle2, ShieldCheck, ArrowRight, Loader2, AlertCircle } from "lucide-react";
+import { X, Check, ShieldCheck, ArrowRight, Loader2, AlertCircle } from "lucide-react";
 import { GeneratedApp, SimulationPreview } from "@/types/studio";
 import { studioService } from "@/services/studioService";
 
@@ -10,7 +10,7 @@ interface SimulationModalProps {
   onClose: () => void;
   app: GeneratedApp;
   walletAddress: string;
-  onSuccess: (txHash: string, updatedBalance: number) => void;
+  onConfirmExecution: (app: GeneratedApp) => void;
 }
 
 export function SimulationModal({
@@ -18,16 +18,14 @@ export function SimulationModal({
   onClose,
   app,
   walletAddress,
-  onSuccess,
+  onConfirmExecution,
 }: SimulationModalProps) {
   const [simulation, setSimulation] = useState<SimulationPreview | null>(null);
   const [simulating, setSimulating] = useState(true);
-  const [signingStatus, setSigningStatus] = useState<"idle" | "signing" | "success">("idle");
 
   useEffect(() => {
     if (!isOpen) {
       setSimulation(null);
-      setSigningStatus("idle");
       return;
     }
 
@@ -40,19 +38,9 @@ export function SimulationModal({
 
   if (!isOpen) return null;
 
-  const handleConfirm = async () => {
-    setSigningStatus("signing");
-    try {
-      const res = await studioService.submitTransaction(walletAddress, app);
-      setSigningStatus("success");
-      setTimeout(() => {
-        onSuccess(res.txHash, res.updatedBalance);
-        onClose();
-        setSigningStatus("idle");
-      }, 700);
-    } catch {
-      setSigningStatus("idle");
-    }
+  const handleConfirm = () => {
+    onClose();
+    onConfirmExecution(app);
   };
 
   return (
@@ -69,7 +57,6 @@ export function SimulationModal({
           </div>
           <button
             onClick={onClose}
-            disabled={signingStatus === "signing"}
             className="rounded-md p-1.5 text-neutral-400 hover:bg-white/[0.05] hover:text-white transition-colors"
           >
             <X className="h-4 w-4" />
@@ -151,35 +138,18 @@ export function SimulationModal({
               <button
                 type="button"
                 onClick={onClose}
-                disabled={signingStatus !== "idle"}
-                className="rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-medium text-neutral-300 hover:bg-white/[0.08] transition-colors disabled:opacity-40"
+                className="rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-medium text-neutral-300 hover:bg-white/[0.08] transition-colors"
               >
                 Cancel
               </button>
               <button
                 type="button"
                 onClick={handleConfirm}
-                disabled={signingStatus !== "idle" || !simulation.passed}
+                disabled={!simulation.passed}
                 className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-xs font-medium text-black hover:bg-neutral-200 transition-colors disabled:opacity-40"
               >
-                {signingStatus === "idle" && (
-                  <>
-                    <span>Confirm & Sign</span>
-                    <ArrowRight className="h-3.5 w-3.5" />
-                  </>
-                )}
-                {signingStatus === "signing" && (
-                  <>
-                    <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                    <span>Signing with Passkey...</span>
-                  </>
-                )}
-                {signingStatus === "success" && (
-                  <>
-                    <CheckCircle2 className="h-3.5 w-3.5 text-black" />
-                    <span>Executed & Published</span>
-                  </>
-                )}
+                <span>Confirm & Sign</span>
+                <ArrowRight className="h-3.5 w-3.5" />
               </button>
             </div>
           </div>
