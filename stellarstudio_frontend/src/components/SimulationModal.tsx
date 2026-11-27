@@ -39,10 +39,10 @@ export function SimulationModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="relative w-full max-w-md rounded-xl border border-white/[0.08] bg-[#0A0A0A] p-6 shadow-2xl spotlight-card">
-        <div className="flex items-center justify-between pb-4 border-b border-white/[0.08]">
+      <div className="relative w-full max-w-md rounded-xl border border-white/8 bg-[#0A0A0A] p-6 shadow-2xl spotlight-card">
+        <div className="flex items-center justify-between pb-4 border-b border-white/8">
           <div className="flex items-center gap-2">
-            <div className="flex h-6 w-6 items-center justify-center rounded-md border border-white/10 bg-white/[0.04]">
+            <div className="flex h-6 w-6 items-center justify-center rounded-md border border-white/10 bg-white/4">
               <ShieldCheck className="h-3.5 w-3.5 text-neutral-300" />
             </div>
             <h3 className="text-sm font-medium tracking-tight text-[#EDEDED]">
@@ -52,14 +52,14 @@ export function SimulationModal({
           <button
             onClick={onClose}
             disabled={signingStatus === "signing"}
-            className="rounded-md p-1.5 text-neutral-400 hover:bg-white/[0.05] hover:text-white transition-colors"
+            className="rounded-md p-1.5 text-neutral-400 hover:bg-white/5 hover:text-white transition-colors"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
         <div className="mt-5 space-y-4">
-          <div className="rounded-lg border border-white/[0.08] bg-[#111111] p-3.5">
+          <div className="rounded-lg border border-white/8 bg-[#111111] p-3.5">
             <span className="text-[11px] font-medium uppercase tracking-wider text-[#888888]">
               What Will Happen
             </span>
@@ -68,7 +68,7 @@ export function SimulationModal({
             </p>
           </div>
 
-          <div className="space-y-2.5 rounded-lg border border-white/[0.06] bg-white/[0.02] p-3.5 text-xs">
+          <div className="space-y-2.5 rounded-lg border border-white/6 bg-white/2 p-3.5 text-xs">
             <div className="flex items-center justify-between">
               <span className="text-[#888888]">Contract Called</span>
               <span className="font-mono text-neutral-300 tabular-nums">
@@ -78,7 +78,7 @@ export function SimulationModal({
 
             <div className="flex items-center justify-between">
               <span className="text-[#888888]">Simulation Status</span>
-              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/[0.08] px-2 py-0.5 text-[11px] font-medium text-emerald-400">
+              <span className="inline-flex items-center gap-1.5 rounded-full border border-emerald-500/20 bg-emerald-500/8 px-2 py-0.5 text-[11px] font-medium text-emerald-400">
                 <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_6px_rgba(52,211,153,0.6)]" />
                 <span>Simulation Passed</span>
               </span>
@@ -105,12 +105,12 @@ export function SimulationModal({
             </div>
           </div>
 
-          <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/[0.08]">
+          <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/8">
             <button
               type="button"
               onClick={onClose}
               disabled={signingStatus !== "idle"}
-              className="rounded-lg border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-medium text-neutral-300 hover:bg-white/[0.08] transition-colors disabled:opacity-40"
+              className="rounded-lg border border-white/10 bg-white/4 px-4 py-2 text-xs font-medium text-neutral-300 hover:bg-white/8 transition-colors disabled:opacity-40"
             >
               Cancel
             </button>
