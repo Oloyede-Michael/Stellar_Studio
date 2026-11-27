@@ -22,17 +22,19 @@ import {
   Users,
   CreditCard,
   Flame,
+  Fingerprint,
+  Wallet,
 } from "lucide-react";
 import { GeneratedApp, BuildStage } from "@/types/studio";
 import { studioService } from "@/services/studioService";
 import { contractCodeSnippets } from "@/data/mock-apps";
 import { BrandLogo } from "@/components/brand-logo";
 import { SimulationModal } from "@/components/SimulationModal";
-
-const WALLET_ADDRESS = "CB82F9A32104E4A2";
+import { useWallet } from "@/context/WalletContext";
 
 export default function DashboardPage() {
   const router = useRouter();
+  const { walletAddress, walletProvider, disconnect, isConnecting: isWalletConnecting } = useWallet();
 
   const [availableBalance, setAvailableBalance] = useState<number>(250);
   const [copiedAddress, setCopiedAddress] = useState(false);
@@ -58,16 +60,26 @@ export default function DashboardPage() {
   ]);
 
   useEffect(() => {
-    studioService.getBalance(WALLET_ADDRESS).then(setAvailableBalance);
+    if (typeof window !== "undefined") {
+      const saved = localStorage.getItem("stellarstudio_wallet_address");
+      if (!walletAddress && !saved && !isWalletConnecting) {
+        router.replace("/");
+        return;
+      }
+    }
+
+    const active = walletAddress || (typeof window !== "undefined" ? localStorage.getItem("stellarstudio_wallet_address") : null) || "CB82F9A32104E4A2";
+    studioService.getBalance(active).then(setAvailableBalance);
     studioService.getApps().then((apps) => {
       if (apps.length > 0) {
         setCurrentApp(apps[0]);
       }
     });
-  }, []);
+  }, [walletAddress, isWalletConnecting, router]);
 
-  const truncatedWallet = `${WALLET_ADDRESS.substring(0, 4)}...${WALLET_ADDRESS.substring(
-    WALLET_ADDRESS.length - 4
+  const activeWallet = walletAddress || (typeof window !== "undefined" ? localStorage.getItem("stellarstudio_wallet_address") : null) || "CB82F9A32104E4A2";
+  const truncatedWallet = `${activeWallet.substring(0, 4)}...${activeWallet.substring(
+    activeWallet.length - 4
   )}`;
 
   const truncatedContract = currentApp
@@ -77,7 +89,7 @@ export default function DashboardPage() {
     : "";
 
   const handleCopyAddress = () => {
-    navigator.clipboard.writeText(WALLET_ADDRESS);
+    navigator.clipboard.writeText(activeWallet);
     setCopiedAddress(true);
     setTimeout(() => setCopiedAddress(false), 1500);
   };
@@ -100,10 +112,15 @@ export default function DashboardPage() {
   };
 
   const handleAddTestFunds = async () => {
-    const updated = await studioService.addTestFunds(WALLET_ADDRESS, 2500);
+    const updated = await studioService.addTestFunds(activeWallet, 2500);
     setAvailableBalance(updated);
     setTestFundsAdded(true);
     setTimeout(() => setTestFundsAdded(false), 1500);
+  };
+
+  const handleSignOut = () => {
+    disconnect();
+    router.push("/");
   };
 
   const selectStarterChip = (type: "membership" | "checkout" | "split") => {
@@ -208,8 +225,13 @@ export default function DashboardPage() {
           <button
             onClick={handleCopyAddress}
             className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-mono text-neutral-300 transition-colors hover:bg-white/[0.06]"
-            title="Click to copy smart account address"
+            title={`Copy connected ${walletProvider || "Stellar"} address`}
           >
+            {walletProvider === "freighter" ? (
+              <Wallet className="h-3 w-3 text-neutral-400" />
+            ) : (
+              <Fingerprint className="h-3 w-3 text-neutral-400" />
+            )}
             <span>{truncatedWallet}</span>
             {copiedAddress ? (
               <Check className="h-3 w-3 text-emerald-400" />
@@ -219,7 +241,7 @@ export default function DashboardPage() {
           </button>
 
           <button
-            onClick={() => router.push("/")}
+            onClick={handleSignOut}
             className="rounded-lg p-2 text-neutral-400 hover:bg-white/[0.05] hover:text-white transition-colors"
             title="Sign Out"
           >
@@ -648,7 +670,7 @@ export default function DashboardPage() {
           isOpen={isSimulationOpen}
           onClose={() => setIsSimulationOpen(false)}
           app={currentApp}
-          walletAddress={WALLET_ADDRESS}
+          walletAddress={activeWallet}
           onSuccess={handleTransactionSuccess}
         />
       )}
