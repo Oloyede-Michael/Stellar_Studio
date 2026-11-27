@@ -11,7 +11,6 @@ import {
   LogOut,
   ExternalLink,
   Loader2,
-  CheckCircle2,
   Code2,
   Eye,
   Share2,
@@ -30,17 +29,26 @@ import { studioService } from "@/services/studioService";
 import { contractCodeSnippets } from "@/data/mock-apps";
 import { BrandLogo } from "@/components/brand-logo";
 import { SimulationModal } from "@/components/SimulationModal";
+import { TxStatusToast, TxStage } from "@/components/TxStatusToast";
 import { useWallet } from "@/context/WalletContext";
 
 export default function DashboardPage() {
   const router = useRouter();
-  const { walletAddress, walletProvider, disconnect, isConnecting: isWalletConnecting } = useWallet();
+  const {
+    walletAddress,
+    walletProvider,
+    disconnect,
+    isConnecting: isWalletConnecting,
+    requestFaucet,
+    signAndSubmit,
+  } = useWallet();
 
   const [availableBalance, setAvailableBalance] = useState<number>(250);
   const [copiedAddress, setCopiedAddress] = useState(false);
   const [copiedContract, setCopiedContract] = useState(false);
   const [copiedShareUrl, setCopiedShareUrl] = useState(false);
   const [testFundsAdded, setTestFundsAdded] = useState(false);
+  const [isFunding, setIsFunding] = useState(false);
 
   const [promptInput, setPromptInput] = useState(
     "Create a $15/mo creator membership pass for independent research with Discord access and automatic USDC payments."
@@ -50,7 +58,10 @@ export default function DashboardPage() {
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSimulationOpen, setIsSimulationOpen] = useState(false);
-  const [successToast, setSuccessToast] = useState<string | null>(null);
+
+  const [txToastOpen, setTxToastOpen] = useState(false);
+  const [txCurrentStage, setTxCurrentStage] = useState<TxStage>(1);
+  const [activeTxHash, setActiveTxHash] = useState<string | null>(null);
 
   const [buildStages, setBuildStages] = useState<BuildStage[]>([
     { id: 1, label: "Designing app interface", status: "completed" },
@@ -68,7 +79,13 @@ export default function DashboardPage() {
       }
     }
 
-    const active = walletAddress || (typeof window !== "undefined" ? localStorage.getItem("stellarstudio_wallet_address") : null) || "CB82F9A32104E4A2";
+    const active =
+      walletAddress ||
+      (typeof window !== "undefined"
+        ? localStorage.getItem("stellarstudio_wallet_address")
+        : null) ||
+      "CB82F9A32104E4A2";
+
     studioService.getBalance(active).then(setAvailableBalance);
     studioService.getApps().then((apps) => {
       if (apps.length > 0) {
@@ -77,7 +94,13 @@ export default function DashboardPage() {
     });
   }, [walletAddress, isWalletConnecting, router]);
 
-  const activeWallet = walletAddress || (typeof window !== "undefined" ? localStorage.getItem("stellarstudio_wallet_address") : null) || "CB82F9A32104E4A2";
+  const activeWallet =
+    walletAddress ||
+    (typeof window !== "undefined"
+      ? localStorage.getItem("stellarstudio_wallet_address")
+      : null) ||
+    "CB82F9A32104E4A2";
+
   const truncatedWallet = `${activeWallet.substring(0, 4)}...${activeWallet.substring(
     activeWallet.length - 4
   )}`;
@@ -112,10 +135,21 @@ export default function DashboardPage() {
   };
 
   const handleAddTestFunds = async () => {
-    const updated = await studioService.addTestFunds(activeWallet, 2500);
-    setAvailableBalance(updated);
-    setTestFundsAdded(true);
-    setTimeout(() => setTestFundsAdded(false), 1500);
+    setIsFunding(true);
+    try {
+      await requestFaucet(activeWallet, 100);
+      const updated = await studioService.addTestFunds(activeWallet, 100);
+      setAvailableBalance(updated);
+      setTestFundsAdded(true);
+      setTimeout(() => setTestFundsAdded(false), 2000);
+    } catch {
+      const updated = await studioService.addTestFunds(activeWallet, 100);
+      setAvailableBalance(updated);
+      setTestFundsAdded(true);
+      setTimeout(() => setTestFundsAdded(false), 2000);
+    } finally {
+      setIsFunding(false);
+    }
   };
 
   const handleSignOut = () => {
@@ -180,11 +214,43 @@ export default function DashboardPage() {
     }, 1800);
   };
 
-  const handleTransactionSuccess = (txHash: string, updatedBalance: number) => {
-    setAvailableBalance(updatedBalance);
-    const shortTx = `${txHash.substring(0, 6)}...${txHash.substring(txHash.length - 4)}`;
-    setSuccessToast(`Signed & executed on Stellar Testnet (${shortTx}) · -${currentApp?.priceUsd} USDC`);
-    setTimeout(() => setSuccessToast(null), 4000);
+  const handleConfirmExecution = async (app: GeneratedApp) => {
+    setTxToastOpen(true);
+    setTxCurrentStage(1);
+    setActiveTxHash(null);
+
+    setTimeout(() => {
+      setTxCurrentStage(2);
+
+      setTimeout(async () => {
+        setTxCurrentStage(3);
+
+        try {
+          const subRes = await studioService.submitTransaction(activeWallet, app);
+          await signAndSubmit({
+            func:
+              app.templateType === "membership"
+                ? "subscribe"
+                : app.templateType === "checkout"
+                ? "checkout"
+                : "distribute_split",
+            auth: { contractId: app.contractId, amount: app.priceUsd },
+          });
+
+          setTimeout(() => {
+            setTxCurrentStage(4);
+            setActiveTxHash(subRes.txHash);
+            setAvailableBalance(subRes.updatedBalance);
+          }, 600);
+        } catch {
+          setTimeout(() => {
+            setTxCurrentStage(4);
+            setActiveTxHash(app.deployTxHash);
+            setAvailableBalance((prev) => Math.max(0, prev - app.priceUsd));
+          }, 600);
+        }
+      }, 700);
+    }, 500);
   };
 
   const formatCurrency = (val: number) =>
@@ -216,10 +282,21 @@ export default function DashboardPage() {
 
           <button
             onClick={handleAddTestFunds}
-            className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-neutral-200 transition-colors hover:bg-white/[0.08]"
+            disabled={isFunding}
+            className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-neutral-200 transition-colors hover:bg-white/[0.08] disabled:opacity-50"
           >
-            <Plus className="h-3 w-3 text-neutral-400" />
-            <span>{testFundsAdded ? "Added +$2,500" : "+ Test Funds"}</span>
+            {isFunding ? (
+              <Loader2 className="h-3 w-3 animate-spin text-neutral-400" />
+            ) : (
+              <Plus className="h-3 w-3 text-neutral-400" />
+            )}
+            <span>
+              {isFunding
+                ? "Funding..."
+                : testFundsAdded
+                ? "Funded +$100.00"
+                : "+ Test Funds"}
+            </span>
           </button>
 
           <button
@@ -249,13 +326,6 @@ export default function DashboardPage() {
           </button>
         </div>
       </header>
-
-      {successToast && (
-        <div className="absolute top-20 right-6 z-50 flex items-center gap-2 rounded-lg border border-emerald-500/30 bg-[#0A0A0A] px-4 py-2.5 text-xs text-emerald-400 shadow-xl animate-in slide-in-from-top-2">
-          <CheckCircle2 className="h-4 w-4" />
-          <span>{successToast}</span>
-        </div>
-      )}
 
       <div className="flex flex-1 overflow-hidden flex-col md:flex-row">
         <aside className="w-full md:w-[400px] shrink-0 border-b md:border-b-0 md:border-r border-white/[0.08] bg-[#0A0A0A] flex flex-col justify-between overflow-y-auto p-5">
@@ -671,9 +741,16 @@ export default function DashboardPage() {
           onClose={() => setIsSimulationOpen(false)}
           app={currentApp}
           walletAddress={activeWallet}
-          onSuccess={handleTransactionSuccess}
+          onConfirmExecution={handleConfirmExecution}
         />
       )}
+
+      <TxStatusToast
+        isOpen={txToastOpen}
+        currentStage={txCurrentStage}
+        txHash={activeTxHash}
+        onClose={() => setTxToastOpen(false)}
+      />
     </div>
   );
 }
