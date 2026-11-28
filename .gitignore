@@ -1,0 +1,14 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+*.pem
+node_modules/
+.next/
+next-env.d.ts
+*.tsbuildinfo
+/backend/contracts/**/target/
+backend/data/
+backend/build/

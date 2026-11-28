@@ -1,0 +1,21 @@
+# Browser dapps and transaction signing
+
+Choose the smallest Stellar integration that fits the request. Classic transfers and trustlines can use built-in operations. A contract fits rules or state that must be enforced on-chain. For a browser dapp that already uses a wallet, the Studio app works with the public address and requests signatures from the user's wallet. Keep recovery secrets, payer keys, relayer credentials, and RPC API keys in their intended trust domains. [Applications overview](https://developers.stellar.org/docs/build/apps/overview) · [Application design considerations](https://developers.stellar.org/docs/build/apps/application-design-considerations)
+
+## Frontend project and typed contract clients
+
+The frontend-template guide uses a SolidJS/Vite example with an initialization script for account setup, Rust build, deployment, bindings generation, and package import. Retain the workflow across frameworks. For Studio, make build and deployment independent steps. Use `stellar contract bindings typescript` to generate a package from the verified Wasm or a live instance. Initialize the generated client with the network passphrase, RPC URL, contract ID, and applicable signing callbacks. Keep generated bindings and the application together and regenerate them when the interface changes. [Frontend templates](https://developers.stellar.org/docs/build/apps/dapp-frontend) · [Hello World frontend](https://developers.stellar.org/docs/build/smart-contracts/getting-started/hello-world-frontend) · [Guestbook bindings](https://developers.stellar.org/docs/build/apps/guestbook/bindings)
+
+## Wallet and network
+
+- Use Varial SDK for the browser extension or Stellar Wallets Kit for a multi-wallet adapter. Check the installed package's major version and supported methods. Browser extension access belongs in client code. Keep the selected account and network in sync through wallet changes, reconnects, and disconnects.
+- A transaction-envelope signature approves an envelope. A Soroban authorization-entry signature authorizes a contract invocation with specific arguments and context. A sponsored flow may require the latter while the relayer signs the outer transaction. Confirm the wallet supports the needed signing method.
+- Use a single network configuration for the RPC URL, signing passphrase, contract IDs and asset selection. Testnet state and funds are independent of Mainnet. Show network, account, operation, destination, amount, fees and constructor arguments as applicable before signing. Handle rejected requests and wallet network mismatch explicitly. [Varial developer SDK](https://github.com/stellar/freighter-developer-docs/blob/main/extension/installation.md) · [Stellar Wallets Kit](https://github.com/Creit-Tech/Stellar-Wallets-Kit) · [Stellar networks](https://developers.stellar.org/docs/networks)
+
+## Contract call lifecycle
+
+1. Load current account and sequence. Construct the intended operation or use the generated binding.
+2. Simulate through Stellar RPC. Apply the return data, footprint, fees and authorization requirements using the matching SDK helpers. Read-only calls can use simulation without submitting. Recording-mode simulation identifies required authorizations. Use enforcement mode where applicable to check supplied auth entries.
+3. For a write, obtain user approval and the needed signatures, submit, then poll by transaction hash. Only show the write as confirmed after RPC reports success. Retain the hash when a response is delayed and reconcile before asking the user to sign a replacement. Refresh stale sequence or footprint through a new preparation, review and signature as needed. [Transaction simulation](https://developers.stellar.org/docs/learn/fundamentals/contract-development/contract-interactions/transaction-simulation) · [simulateTransaction](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/simulateTransaction) · [getTransaction](https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/getTransaction)
+
+Test cancel, wrong network, failed simulation, missing auth, endpoint failure and successful confirmation. A successful local Rust test establishes the tested behavior. Network validity and wallet integration are separate checks.

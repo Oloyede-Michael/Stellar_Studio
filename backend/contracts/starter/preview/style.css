@@ -1,0 +1,9 @@
+:root { font: 15px system-ui, sans-serif; color: #211b31; background: #f2eef9; }
+body { margin: 0; padding: clamp(18px, 6vw, 60px); }
+main { max-width: 500px; margin: auto; padding: clamp(20px, 6vw, 36px); background: #fff; border: 1px solid #e5dcef; border-radius: 20px; }
+.eyebrow { color: #634fa0; font-weight: 650; }
+h1 { margin: 0; font-size: clamp(1.75rem, 6vw, 2.6rem); letter-spacing: -.06em; }
+label, textarea, button, output { display: block; margin-top: 12px; }
+textarea { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 8px; border: 1px solid #cbc2df; font: inherit; }
+button { padding: 10px 15px; border: 0; border-radius: 8px; background: #533c86; color: white; cursor: pointer; font: inherit; }
+output { overflow-wrap: anywhere; font: 13px monospace; }

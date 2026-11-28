@@ -1,0 +1,268 @@
+"""Server-side build tools for Stella Studio's Soroban workspace."""
+
+import base64
+import re
+from dataclasses import dataclass
+from hashlib import sha256
+from pathlib import Path
+from threading import Lock
+
+import modal
+
+PROJECT = "/workspace/contract"
+WASM_PATH = "/tmp/stella-build/stella_starter.wasm"
+SOURCE_PATHS = (
+    "src/lib.rs",
+    "src/test.rs",
+    "preview/index.html",
+    "preview/style.css",
+    "preview/app.js",
+)
+MAX_SOURCE_BYTES = 128 * 1024
+MAX_ARTIFACT_BYTES = 512 * 1024
+STARTER = Path(__file__).resolve().parent / "contracts" / "starter"
+
+app = modal.App("stella-contract-runtime")
+image = (
+    modal.Image.debian_slim(python_version="3.11")
+    .apt_install("build-essential", "ca-certificates", "curl", "libdbus-1-3", "libudev1", "nodejs", "npm")
+    .env({
+        "CARGO_HOME": "/opt/cargo",
+        "RUSTUP_HOME": "/opt/rustup",
+        "PATH": "/opt/cargo/bin:/usr/local/bin:/usr/bin:/bin",
+    })
+    .run_commands(
+        "curl -fsSL https://sh.rustup.rs -o /tmp/rustup-init.sh",
+        "sh /tmp/rustup-init.sh -y --no-modify-path --profile minimal"
+        " --default-toolchain 1.91.1 --target wasm32v1-none",
+        "curl -fsSL https://github.com/stellar/stellar-cli/releases/download/v30.0.1/"
+        "stellar-cli-30.0.1-x86_64-unknown-linux-gnu.tar.gz -o /tmp/stellar.tar.gz",
+        "tar -xzf /tmp/stellar.tar.gz -C /usr/local/bin stellar",
+        "stellar --version",
+        "npm install --prefix /opt/stella-preview --no-audit --no-fund esbuild@0.25.12",
+    )
+    .add_local_file(STARTER / "Cargo.toml", f"{PROJECT}/Cargo.toml", copy=True)
+    .add_local_file(STARTER / "Cargo.lock", f"{PROJECT}/Cargo.lock", copy=True)
+    .add_local_file(STARTER / "rust-toolchain.toml", f"{PROJECT}/rust-toolchain.toml", copy=True)
+    .add_local_dir(STARTER / "src", f"{PROJECT}/src", copy=True)
+    .add_local_dir(STARTER / "preview", f"{PROJECT}/preview", copy=True)
+    .run_commands(f"cd {PROJECT} && cargo fetch --locked")
+    .env({"CARGO_NET_OFFLINE": "true", "CARGO_BUILD_JOBS": "2"})
+)
+
+
+@dataclass(frozen=True)
+class Stage:
+    exit_code: int
+    log: str
+
+
+@dataclass(frozen=True)
+class BuildResult:
+    build: Stage
+    tests: Stage | None = None
+    wasm: bytes | None = None
+    preview: str | None = None
+    frontend: Stage | None = None
+
+    @property
+    def wasm_sha256(self) -> str | None:
+        return sha256(self.wasm).hexdigest() if self.wasm is not None else None
+
+
+class ContractRuntime:
+    """One project's live sandbox. Keep this handle on the Studio server."""
+
+    def __init__(self, sandbox: modal.Sandbox) -> None:
+        self._sandbox = sandbox
+        self._lock = Lock()
+
+    def read_source(self, path: str) -> str:
+        with self._lock:
+            return self._sandbox.filesystem.read_text(self._source_path(path))
+
+    def replace_source(self, path: str, source: str) -> None:
+        if not isinstance(source, str):
+            raise ValueError("Source must be UTF-8 text.")
+        if len(source.encode("utf-8")) > MAX_SOURCE_BYTES:
+            raise ValueError("Source file is over 128 KiB.")
+        with self._lock:
+            self._sandbox.filesystem.write_text(source, self._source_path(path))
+
+    def build_and_test(self) -> BuildResult:
+        with self._lock:
+            cleanup = self._run("rm", "-f", WASM_PATH)
+            if cleanup.exit_code:
+                return BuildResult(build=cleanup)
+
+            build = self._run("stellar", "contract", "build", "--locked",
+                              "--out-dir", "/tmp/stella-build")
+            if build.exit_code:
+                return BuildResult(build=build)
+
+            files = self._sandbox.filesystem
+            if files.stat(WASM_PATH).size > MAX_ARTIFACT_BYTES:
+                return BuildResult(build=Stage(1, "Compiled Wasm exceeds 512 KiB."))
+
+            wasm = files.read_bytes(WASM_PATH)
+            if not wasm.startswith(b"\x00asm\x01\x00\x00\x00"):
+                return BuildResult(build=Stage(1, "Compiler output is not Wasm."))
+
+            frontend = self._run(
+                "/opt/stella-preview/node_modules/.bin/esbuild", "preview/app.js", "preview/style.css",
+                "--bundle", "--platform=browser", "--outdir=/tmp/stella-preview",
+            )
+            if frontend.exit_code:
+                return BuildResult(build=build, frontend=frontend)
+            def encoded(path: str) -> str:
+                if files.stat(path).size > MAX_ARTIFACT_BYTES:
+                    raise ValueError("Compiled preview file exceeds 512 KiB.")
+                return base64.b64encode(files.read_bytes(path)).decode("ascii")
+
+            markup = self._sandbox.filesystem.read_text(f"{PROJECT}/preview/index.html")
+            css = encoded("/tmp/stella-preview/style.css")
+            script = encoded("/tmp/stella-preview/app.js")
+            preview = (
+                f'<link rel="stylesheet" href="data:text/css;base64,{css}">'
+                f'{markup}<script src="data:application/javascript;base64,{script}"></script>'
+            )
+
+            # Capture the bytes before native tests can modify sandbox files.
+            tests = self._run("cargo", "test", "--lib", "--locked", "--offline")
+            passing_test = re.search(r"(?m)^test result: ok\. [1-9]\d* passed;", tests.log)
+            if tests.exit_code == 0 and not passing_test:
+                tests = Stage(1, f"{tests.log}\nAt least one contract test must pass before export.")
+            return BuildResult(build, tests, wasm if tests.exit_code == 0 else None, preview, frontend)
+
+    def is_running(self) -> bool:
+        return self._sandbox.poll() is None
+
+    def close(self) -> None:
+        with self._lock:
+            self._sandbox.terminate(wait=True)
+
+    @staticmethod
+    def _source_path(path: str) -> str:
+        if path not in SOURCE_PATHS:
+            raise ValueError("Choose an editable file in src/ or preview/.")
+        return f"{PROJECT}/{path}"
+
+    def _run(self, *args: str) -> Stage:
+        # Keep the last 64 KiB of compiler and test diagnostics.
+        process = self._sandbox.exec(
+            "bash", "-o", "pipefail", "-c", '"$@" 2>&1 | tail -c 65536',
+            "stella-runner", *args, workdir=PROJECT, timeout=480,
+        )
+        log = process.stdout.read()
+        return Stage(process.wait(), log)
+
+
+class UserRuntimes:
+    """Session registry for a single Studio backend process."""
+
+    def __init__(self, modal_app: modal.App = app) -> None:
+        self._app = modal_app
+        self._live: dict[tuple[str, str], ContractRuntime] = {}
+        self._lock = Lock()
+
+    def open(self, *, user_id: str, project_id: str) -> ContractRuntime:
+        """Use the authenticated user ID supplied by the Studio backend."""
+        if not user_id or not project_id:
+            raise ValueError("User and project IDs are required.")
+
+        key = (user_id, project_id)
+        with self._lock:
+            current = self._live.get(key)
+            if current is not None and current.is_running():
+                return current
+
+            sandbox = modal.Sandbox.create(
+                "sleep", "infinity",
+                app=self._app,
+                image=image,
+                block_network=True,
+                cpu=(2, 2),
+                memory=(4096, 4096),
+                timeout=1800,
+                idle_timeout=300,
+            )
+            runtime = ContractRuntime(sandbox)
+            self._live[key] = runtime
+            return runtime
+
+    def close(self, *, user_id: str, project_id: str) -> None:
+        key = (user_id, project_id)
+        with self._lock:
+            runtime = self._live.get(key)
+            if runtime is not None:
+                runtime.close()
+                del self._live[key]
+
+
+@app.local_entrypoint()
+def smoke() -> None:
+    """Check per-user isolation and export the starter without deploying it."""
+    runtimes = UserRuntimes()
+    alice = {"user_id": "smoke-alice", "project_id": "same-project"}
+    bob = {"user_id": "smoke-bob", "project_id": "same-project"}
+    try:
+        first = runtimes.open(**alice)
+        original = first.read_source("src/lib.rs")
+        revised = original + "\n// First user's workspace edit.\n"
+        first.replace_source("src/lib.rs", revised)
+
+        reopened = runtimes.open(**alice)
+        second = runtimes.open(**bob)
+        if reopened.read_source("src/lib.rs") != revised:
+            raise RuntimeError("The first user's session lost its edit.")
+        if second.read_source("src/lib.rs") != original:
+            raise RuntimeError("A source edit crossed the user boundary.")
+        runtimes.close(**bob)
+        print("Confirmed separate files for two users and reuse across calls.")
+
+        result = first.build_and_test()
+        print(result.build.log)
+        if result.tests is not None:
+            print(result.tests.log)
+        if result.wasm is None:
+            raise RuntimeError("The contract failed to build and pass tests.")
+
+        output = Path("build/stella_starter.wasm")
+        output.parent.mkdir(exist_ok=True)
+        output.write_bytes(result.wasm)
+        print(f"Exported {output} (SHA-256 {result.wasm_sha256}).")
+    finally:
+        try:
+            runtimes.close(**bob)
+        finally:
+            runtimes.close(**alice)
+
+
+@app.local_entrypoint()
+def agent(prompt: str, output: str = "build/generated") -> None:
+    """Generate, build, and test a contract using the configured model endpoint."""
+    from contract_agent import ModelEndpoint, build_contract
+
+    endpoint = ModelEndpoint.from_environment()
+    destination = Path(output)
+    if destination.exists():
+        raise FileExistsError(f"Choose a new output directory. {destination} already exists.")
+    runtimes = UserRuntimes()
+    project = {"user_id": "local-cli-user", "project_id": "contract-agent"}
+    try:
+        result = build_contract(prompt, runtimes.open(**project), endpoint)
+        (destination / "src").mkdir(parents=True, exist_ok=False)
+        for name, source in result.sources.items():
+            path = destination / name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(source, encoding="utf-8")
+        for name in ("Cargo.toml", "Cargo.lock", "rust-toolchain.toml"):
+            (destination / name).write_bytes((STARTER / name).read_bytes())
+
+        wasm_path = destination / "stella_starter.wasm"
+        wasm_path.write_bytes(result.build.wasm)
+        print(result.summary)
+        print(result.build.tests.log)
+        print(f"Exported {wasm_path} (SHA-256 {result.build.wasm_sha256}).")
+    finally:
+        runtimes.close(**project)

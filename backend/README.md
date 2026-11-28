@@ -1,0 +1,46 @@
+# Stellar Studio backend
+
+The starter proves one full contract workflow. It stores a 32-byte digest on Stellar and lets the wallet selected at deployment update it. The workspace can build other Soroban contracts by replacing the Rust source and its tests.
+
+## Run the Modal smoke test
+
+Use Python 3.11 or newer and an authenticated Modal profile. Run these commands from this directory.
+
+```sh
+python -m pip install -r requirements.txt
+python -m modal run contract_runtime.py::smoke
+```
+
+The first run builds the image with Rust 1.91.1, the `wasm32v1-none` target, Stellar CLI 30.0.1, the dependencies in `Cargo.lock`, Node and esbuild. The smoke test opens two isolated projects with the same project ID under different users, checks that their edits are separate, and builds and tests the first project. If the run passes, it writes `build/stella_starter.wasm` and prints its SHA-256 digest.
+
+## Connect the agent
+
+Point the CLI at an OpenAI-compatible vLLM deployment. Configure the endpoint to support tool calls. See the [Qwen3.8-27B serving recipe](https://recipes.vllm.ai/Qwen/Qwen3.8-27B) for the parser settings.
+
+```powershell
+$env:STELLA_MODEL_BASE_URL = 'https://your-model-endpoint.modal.run/v1'
+$env:STELLA_MODEL_NAME = 'Qwen/Qwen3.8-27B'
+python -m modal run contract_runtime.py::agent --prompt "Build an owner-controlled approval registry"
+```
+
+Set `STELLA_MODEL_API_KEY` in the invoking process if the endpoint expects bearer authentication. For Modal proxy authentication, use the proxy token ID and secret joined with a period. [Modal proxy token guide](https://modal.com/docs/guide/webhook-proxy-auth)
+
+The CLI exports the generated Rust project and Wasm under `build/generated` after a passing build. Use `--output` to give another run its own destination.
+
+## Stellar references
+
+The controller supplies the [Soroban reference](docs/stellar/soroban-contracts.md) at the beginning of each run. The model can call `read_stellar_docs` for a specific topic as its task requires. These lookups use local files in the controller process, so the isolated build sandbox can stay offline.
+
+The [reference index](docs/stellar/README.md) shows what each topic covers. The [source inventory](docs/stellar/sources.md) records the exact upstream revision reviewed for Stellar's Build Applications and Agentic Payments sections.
+
+## Embed the runtime in Studio
+
+Instantiate one `UserRuntimes` registry per backend process using a running or deployed Modal app. Call `open` with the signed-in user's ID and an authorized project ID. Pass that runtime to `build_contract` with the model endpoint. The model sees build and test logs and can revise the code and try again.
+
+Each active user/project pair has its own writable Modal Sandbox. Sessions have five minutes of idle time and a 30-minute maximum lifetime. They start from the same image, with outbound networking blocked. The starter supports edits to `src/lib.rs`, `src/test.rs`, and the HTML, CSS and JavaScript files in `preview/`. The local Studio API restores those files from its SQLite project store on each build.
+
+## Deploy a build
+
+After a passing build, open **Deployment options** in the dashboard to simulate the Wasm upload and contract creation on Testnet. Studio checks the Wasm against the build digest and sends each reviewed transaction to the connected wallet for approval. The starter's `owner` constructor argument defaults to the wallet's public address.
+
+The wallet signs in the browser, and the model endpoint credentials stay in the backend process. You can also download the Wasm and deploy it with [Stellar Lab](https://lab.stellar.org/).
