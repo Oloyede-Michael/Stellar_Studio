@@ -3,12 +3,16 @@
 import json
 import os
 from dataclasses import dataclass
+from time import monotonic, sleep
 from typing import TYPE_CHECKING
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
 from stellar_reference import DOC_TOPICS, read_stellar_docs
 from contract_runtime import SOURCE_PATHS
+
+RETRYABLE_MODEL_STATUS = {408, 429, 500, 502, 503, 504}
+MODEL_REQUEST_DEADLINE = 360
 
 if TYPE_CHECKING:
     from contract_runtime import BuildResult, ContractRuntime
@@ -99,13 +103,23 @@ class ModelEndpoint:
             headers=headers,
             method="POST",
         )
-        try:
-            with urlopen(request, timeout=180) as response:
-                return json.load(response)["choices"][0]["message"]
-        except HTTPError as error:
-            raise RuntimeError(f"Model request failed with HTTP {error.code}.") from error
-        except URLError as error:
-            raise RuntimeError("Could not connect to the model endpoint.") from error
+        deadline = monotonic() + MODEL_REQUEST_DEADLINE
+        delay = 5
+        while True:
+            try:
+                with urlopen(request, timeout=min(180, max(1, deadline - monotonic()))) as response:
+                    return json.load(response)["choices"][0]["message"]
+            except HTTPError as error:
+                if error.code not in RETRYABLE_MODEL_STATUS:
+                    raise RuntimeError(f"Model request failed with HTTP {error.code}.") from error
+                error.close()
+            except (TimeoutError, URLError):
+                pass
+            remaining = deadline - monotonic()
+            if remaining <= delay:
+                raise RuntimeError("The model endpoint did not respond in time. Try the build again.")
+            sleep(delay)
+            delay = min(45, delay * 2)
 
 
 @dataclass(frozen=True)

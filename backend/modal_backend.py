@@ -21,7 +21,9 @@ model_secrets = [modal.Secret.from_name(model_secret_name)] if model_secret_name
 
 def with_workspace_sources(base):
     return (
-        base.add_local_python_source("contract_runtime", "contract_agent", "stellar_reference", "studio_server")
+        # Modal imports this module again inside its containers. Keep the Secret selection identical.
+        base.env({"STELLA_MODEL_SECRET": model_secret_name})
+        .add_local_python_source("contract_runtime", "contract_agent", "stellar_reference", "studio_server")
         .add_local_dir(STARTER, "/root/contracts/starter",
                        ignore=["target/**", "**/__pycache__/**", ".env*"])
         .add_local_dir(Path(__file__).resolve().parent / "docs" / "stellar", "/root/docs/stellar")
