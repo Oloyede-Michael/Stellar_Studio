@@ -23,6 +23,15 @@ import {
   Flame,
   Fingerprint,
   Wallet,
+  Search,
+  Clock,
+  LayoutDashboard,
+  ChevronDown,
+  Menu,
+  Mic,
+  Globe,
+  BarChart3,
+  PanelLeft,
 } from "lucide-react";
 import { GeneratedApp, BuildStage } from "@/types/studio";
 import { studioService } from "@/services/studioService";
@@ -63,6 +72,16 @@ export default function DashboardPage() {
   const [txToastOpen, setTxToastOpen] = useState(false);
   const [txCurrentStage, setTxCurrentStage] = useState<TxStage>(1);
   const [activeTxHash, setActiveTxHash] = useState<string | null>(null);
+  const [workspaceStarted, setWorkspaceStarted] = useState(false);
+  const [chatThreads, setChatThreads] = useState<
+    { id: string; title: string; prompt: string; createdAt: string }[]
+  >([]);
+  const [activeThreadId, setActiveThreadId] = useState<string | null>(null);
+  const [moreMenuOpen, setMoreMenuOpen] = useState(false);
+  // localStorage is only readable on the client, so it must be loaded into
+  // state after mount. Reading it during render makes the server output
+  // (fallback address) differ from the first client render -> hydration error.
+  const [storedWalletAddress, setStoredWalletAddress] = useState<string | null>(null);
 
   const [buildStages, setBuildStages] = useState<BuildStage[]>([
     { id: 1, label: "Designing app interface", status: "completed" },
@@ -74,9 +93,19 @@ export default function DashboardPage() {
   useEffect(() => {
     if (typeof window !== "undefined") {
       const saved = localStorage.getItem("stellarstudio_wallet_address");
+      setStoredWalletAddress(saved);
       if (!walletAddress && !saved && !isWalletConnecting) {
         router.replace("/");
         return;
+      }
+
+      const savedThreads = localStorage.getItem("stellarstudio_chat_threads");
+      if (savedThreads) {
+        try {
+          setChatThreads(JSON.parse(savedThreads));
+        } catch {
+          localStorage.removeItem("stellarstudio_chat_threads");
+        }
       }
     }
 
@@ -96,11 +125,7 @@ export default function DashboardPage() {
   }, [walletAddress, isWalletConnecting, router]);
 
   const activeWallet =
-    walletAddress ||
-    (typeof window !== "undefined"
-      ? localStorage.getItem("stellarstudio_wallet_address")
-      : null) ||
-    "CB82F9A32104E4A2";
+    walletAddress || storedWalletAddress || "CB82F9A32104E4A2";
 
   const truncatedWallet = `${activeWallet.substring(0, 4)}...${activeWallet.substring(
     activeWallet.length - 4
@@ -158,6 +183,13 @@ export default function DashboardPage() {
     router.push("/");
   };
 
+  const handleNewChat = () => {
+    setWorkspaceStarted(false);
+    setActiveThreadId(null);
+    setPromptInput("");
+    setMobileView("builder");
+  };
+
   const selectStarterChip = (type: "membership" | "checkout" | "split") => {
     let p = "";
     if (type === "membership") {
@@ -175,6 +207,23 @@ export default function DashboardPage() {
     const text = promptToUse || promptInput;
     if (!text.trim()) return;
 
+    const threadId = `chat-${Date.now()}`;
+    const title = text.length > 54 ? `${text.slice(0, 54)}...` : text;
+    const thread = {
+      id: threadId,
+      title,
+      prompt: text,
+      createdAt: "Just now",
+    };
+    setChatThreads((previous) => {
+      const next = [thread, ...previous].slice(0, 12);
+      if (typeof window !== "undefined") {
+        localStorage.setItem("stellarstudio_chat_threads", JSON.stringify(next));
+      }
+      return next;
+    });
+    setActiveThreadId(threadId);
+    setWorkspaceStarted(true);
     setIsGenerating(true);
 
     setBuildStages([
@@ -261,6 +310,416 @@ export default function DashboardPage() {
       style: "currency",
       currency: "USD",
     }).format(val);
+
+  if (!workspaceStarted) {
+    return (
+      <div className="flex h-screen overflow-hidden bg-black text-neutral-100">
+        <aside className="relative hidden w-[220px] shrink-0 flex-col border-r border-white/[0.07] bg-[#090909] md:flex">
+          <div className="flex h-16 items-center justify-between px-4">
+            <button className="flex items-center gap-2 text-sm font-semibold">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-violet-500/20 text-xs text-violet-200">M</span>
+              Personal
+              <ChevronDown className="h-3.5 w-3.5 text-neutral-500" />
+            </button>
+            <Search className="h-4 w-4 text-neutral-500" />
+          </div>
+
+          <nav className="px-2 pb-4">
+            <button
+              onClick={handleNewChat}
+              className="mb-2 flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-neutral-200 hover:bg-white/[0.06]"
+            >
+              <Plus className="h-4 w-4" />
+              New
+            </button>
+            {[
+              { label: "Overview", icon: LayoutDashboard },
+              { label: "Import", icon: Copy },
+              { label: "Library", icon: PanelLeft },
+              { label: "Routines", icon: Clock },
+              { label: "Integrations", icon: Share2 },
+              { label: "Security", icon: Shield },
+            ].map(({ label, icon: Icon }) => (
+              <button
+                key={label}
+                className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-neutral-400 hover:bg-white/[0.05] hover:text-white"
+              >
+                <Icon className="h-4 w-4" />
+                {label}
+              </button>
+            ))}
+            <button
+              onClick={() => setMoreMenuOpen((open) => !open)}
+              className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-neutral-400 hover:bg-white/[0.05] hover:text-white"
+            >
+              <Menu className="h-4 w-4" />
+              More
+            </button>
+          </nav>
+
+          {moreMenuOpen && (
+            <div className="absolute left-[210px] top-[320px] z-50 w-[220px] rounded-lg border border-white/[0.1] bg-[#111111] p-2 shadow-2xl">
+              {[
+                ["Navigation", "6 shown"],
+                ["Layout", "Compact"],
+                ["Group by", "Time"],
+                ["Task order", "Status"],
+              ].map(([label, value]) => (
+                <button
+                  key={label}
+                  onClick={() => setMoreMenuOpen(false)}
+                  className="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-sm text-neutral-300 hover:bg-white/[0.07]"
+                >
+                  <span>{label}</span>
+                  <span className="flex items-center gap-2 text-neutral-500">
+                    {value}
+                    <ArrowRight className="h-3 w-3" />
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="mt-5 px-3">
+            <p className="mb-2 px-1 text-[11px] font-medium text-neutral-500">Chats</p>
+            <div className="space-y-1">
+              {chatThreads.slice(0, 8).map((thread) => (
+                <button
+                  key={thread.id}
+                  onClick={() => {
+                    setPromptInput(thread.prompt);
+                    setWorkspaceStarted(true);
+                    setActiveThreadId(thread.id);
+                  }}
+                  className="w-full truncate rounded-md px-2 py-2 text-left text-xs text-neutral-400 hover:bg-white/[0.05] hover:text-neutral-200"
+                >
+                  {thread.title}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="mt-auto flex h-16 items-center justify-between border-t border-white/[0.07] px-3">
+            <button className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-full bg-violet-500 text-[11px]">M</span>
+              <span className="text-xs">{truncatedWallet}</span>
+            </button>
+            <button onClick={handleSignOut} className="text-neutral-500 hover:text-white" title="Sign out">
+              <LogOut className="h-4 w-4" />
+            </button>
+          </div>
+        </aside>
+
+        <main className="relative flex-1 overflow-y-auto">
+          <header className="flex h-16 items-center justify-end px-4 sm:px-6">
+            <button
+              onClick={handleAddTestFunds}
+              disabled={isFunding}
+              className="mr-2 flex items-center gap-1.5 rounded-md border border-white/[0.08] bg-white/[0.04] px-3 py-2 text-xs"
+            >
+              {isFunding ? <Loader2 className="h-3 w-3 animate-spin" /> : <Plus className="h-3 w-3" />}
+              <span className="hidden sm:inline">Test funds</span>
+            </button>
+            <button
+              onClick={handleCopyAddress}
+              className="flex items-center gap-2 rounded-md border border-white/[0.08] bg-white/[0.04] px-3 py-2 font-mono text-xs text-neutral-300"
+            >
+              <Fingerprint className="h-3.5 w-3.5" />
+              {truncatedWallet}
+            </button>
+          </header>
+
+          <div className="mx-auto w-full max-w-[760px] px-5 pb-24 pt-14 sm:px-8 sm:pt-20">
+            <h1 className="text-3xl font-semibold tracking-[-0.04em] text-white sm:text-[38px]">
+              Michael, what are we working on today?
+            </h1>
+
+            <div className="mt-7 rounded-xl border border-white/[0.09] bg-[#0a0a0a] p-3 shadow-[0_20px_70px_rgba(0,0,0,0.25)]">
+              <textarea
+                rows={3}
+                value={promptInput}
+                onChange={(event) => setPromptInput(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Enter" && !event.shiftKey) {
+                    event.preventDefault();
+                    triggerGeneration();
+                  }
+                }}
+                placeholder="Start chatting or describe a task..."
+                className="h-20 w-full resize-none bg-transparent px-2 pt-1 text-base text-neutral-100 outline-none placeholder:text-neutral-600"
+              />
+              <div className="flex items-center justify-between border-t border-white/[0.06] pt-3">
+                <div className="flex items-center gap-1">
+                  <button className="rounded-md p-2 text-neutral-500 hover:bg-white/[0.05] hover:text-neutral-300" title="Add attachment">
+                    <Plus className="h-4 w-4" />
+                  </button>
+                  <button className="flex items-center gap-1.5 rounded-md px-2 py-2 text-xs text-neutral-400 hover:bg-white/[0.05]">
+                    <Code2 className="h-4 w-4" />
+                    Output
+                    <ChevronDown className="h-3 w-3" />
+                  </button>
+                </div>
+                <div className="flex items-center gap-1">
+                  <button className="flex items-center gap-1.5 rounded-md px-2 py-2 text-xs text-neutral-400">
+                    <Sparkles className="h-3.5 w-3.5" />
+                    Free
+                  </button>
+                  <Mic className="mx-2 h-4 w-4 text-neutral-500" />
+                  <button
+                    onClick={() => triggerGeneration()}
+                    disabled={!promptInput.trim() || isGenerating}
+                    className="flex h-8 w-8 items-center justify-center rounded-md bg-white text-black disabled:opacity-40"
+                    title="Start building"
+                  >
+                    {isGenerating ? <Loader2 className="h-4 w-4 animate-spin" /> : <ArrowRight className="h-4 w-4" />}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="mt-9">
+              <div className="flex items-center justify-between">
+                <span className="text-sm text-neutral-300">Recent updates</span>
+                <button className="flex items-center gap-1 text-xs text-neutral-500 hover:text-neutral-300">
+                  see all <ArrowRight className="h-3 w-3" />
+                </button>
+              </div>
+              {chatThreads.length > 0 ? (
+                <div className="mt-3 grid gap-2">
+                  {chatThreads.slice(0, 3).map((thread) => (
+                    <button
+                      key={thread.id}
+                      onClick={() => {
+                        setPromptInput(thread.prompt);
+                        setWorkspaceStarted(true);
+                        setActiveThreadId(thread.id);
+                      }}
+                      className="rounded-lg border border-white/[0.06] bg-[#111111] px-4 py-3 text-left"
+                    >
+                      <p className="truncate text-sm text-neutral-200">{thread.title}</p>
+                      <p className="mt-1 flex items-center gap-1.5 text-[11px] text-neutral-500">
+                        <Clock className="h-3 w-3" /> {thread.createdAt}
+                      </p>
+                    </button>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-3 text-sm text-neutral-500">No projects yet. Describe an app to create your first chat.</p>
+              )}
+            </div>
+          </div>
+        </main>
+      </div>
+    );
+  }
+
+  const activeThread = chatThreads.find((thread) => thread.id === activeThreadId);
+  const threadPrompt = activeThread?.prompt || promptInput;
+
+  if (workspaceStarted) {
+    return (
+      <div className="flex h-screen overflow-hidden bg-black text-neutral-100">
+        <aside className="relative hidden w-[240px] shrink-0 flex-col border-r border-white/[0.07] bg-[#090909] md:flex">
+          <div className="flex h-16 items-center gap-3 border-b border-white/[0.07] px-4">
+            <BrandIcon size={18} />
+            <button className="flex items-center gap-2 text-sm font-medium">
+              Personal <ChevronDown className="h-3 w-3 text-neutral-500" />
+            </button>
+            <Search className="ml-auto h-4 w-4 text-neutral-500" />
+          </div>
+          <nav className="p-2">
+            <button onClick={handleNewChat} className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm hover:bg-white/[0.06]">
+              <Plus className="h-4 w-4" /> New
+            </button>
+            {["Overview", "Import", "Library", "Routines", "Integrations", "Security"].map((label) => (
+              <button key={label} className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-neutral-400 hover:bg-white/[0.05] hover:text-white">
+                <LayoutDashboard className="h-4 w-4" /> {label}
+              </button>
+            ))}
+            <button
+              onClick={() => setMoreMenuOpen((open) => !open)}
+              className="flex w-full items-center gap-3 rounded-md px-3 py-2.5 text-sm text-neutral-400 hover:bg-white/[0.05] hover:text-white"
+            >
+              <Menu className="h-4 w-4" /> More
+            </button>
+          </nav>
+          {moreMenuOpen && (
+            <div className="absolute left-[230px] top-[320px] z-50 w-[220px] rounded-lg border border-white/[0.1] bg-[#111111] p-2 shadow-2xl">
+              {[
+                ["Navigation", "6 shown"],
+                ["Layout", "Compact"],
+                ["Group by", "Time"],
+                ["Task order", "Status"],
+              ].map(([label, value]) => (
+                <button
+                  key={label}
+                  onClick={() => setMoreMenuOpen(false)}
+                  className="flex w-full items-center justify-between rounded-md px-3 py-2.5 text-sm text-neutral-300 hover:bg-white/[0.07]"
+                >
+                  <span>{label}</span>
+                  <span className="flex items-center gap-2 text-neutral-500">
+                    {value}
+                    <ArrowRight className="h-3 w-3" />
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+          <div className="px-3 pt-3">
+            <p className="mb-2 px-1 text-[11px] font-medium text-neutral-500">Chats</p>
+            <div className="space-y-1">
+              {chatThreads.map((thread) => (
+                <button
+                  key={thread.id}
+                  onClick={() => {
+                    setPromptInput(thread.prompt);
+                    setActiveThreadId(thread.id);
+                  }}
+                  className={`w-full truncate rounded-md px-2 py-2 text-left text-xs hover:bg-white/[0.05] ${
+                    thread.id === activeThreadId ? "bg-white/[0.06] text-neutral-200" : "text-neutral-400"
+                  }`}
+                >
+                  {thread.title}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="mt-auto border-t border-white/[0.07] p-3">
+            <button onClick={handleSignOut} className="flex w-full items-center gap-2 rounded-md px-2 py-2 text-xs text-neutral-400 hover:bg-white/[0.05]">
+              <LogOut className="h-4 w-4" /> Sign out
+            </button>
+          </div>
+        </aside>
+
+        <aside className="hidden w-[320px] shrink-0 flex-col border-r border-white/[0.07] bg-[#090909] lg:flex">
+          <div className="border-b border-white/[0.07] p-4">
+            <p className="text-sm font-medium text-neutral-200">Build chat</p>
+            <p className="mt-1 text-[11px] text-neutral-500">{chatThreads.length} chat{chatThreads.length === 1 ? "" : "s"}</p>
+          </div>
+          <div className="flex-1 overflow-y-auto p-3">
+            <div className="rounded-lg border border-white/[0.06] bg-violet-500/[0.06] p-3 text-xs leading-6 text-neutral-200">
+              {threadPrompt}
+            </div>
+            {isGenerating ? (
+              <div className="mt-4 space-y-2 text-xs text-neutral-400">
+                {buildStages.map((stage) => (
+                  <div key={stage.id} className="flex items-center gap-2">
+                    {stage.status === "completed" ? <Check className="h-3.5 w-3.5 text-emerald-400" /> : stage.status === "in_progress" ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <span className="h-2 w-2 rounded-full bg-neutral-700" />}
+                    <span>{stage.label}</span>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              currentApp && (
+                <div className="mt-4 rounded-lg border border-emerald-500/20 bg-emerald-500/[0.06] p-3 text-xs text-emerald-300">
+                  <Check className="mr-2 inline h-3.5 w-3.5" />
+                  Built {currentApp.name}
+                </div>
+              )
+            )}
+          </div>
+          <div className="border-t border-white/[0.07] p-3">
+            <textarea
+              rows={3}
+              value={promptInput}
+              onChange={(event) => setPromptInput(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter" && !event.shiftKey) {
+                  event.preventDefault();
+                  triggerGeneration();
+                }
+              }}
+              placeholder="What do you want to change?"
+              className="w-full resize-none rounded-lg border border-white/[0.08] bg-[#111111] p-3 text-xs outline-none"
+            />
+            <button
+              onClick={() => triggerGeneration()}
+              disabled={!promptInput.trim() || isGenerating}
+              className="mt-2 flex h-9 w-full items-center justify-center gap-2 rounded-md bg-white text-xs font-medium text-black disabled:opacity-40"
+            >
+              <Sparkles className="h-3.5 w-3.5" /> Build
+            </button>
+          </div>
+        </aside>
+
+        <main className="flex min-w-0 flex-1 flex-col">
+          <header className="flex h-16 shrink-0 items-center justify-between border-b border-white/[0.07] bg-[#090909] px-4">
+            <div className="flex items-center gap-2">
+              <BrandIcon size={16} />
+              <span className="text-sm font-medium">{currentApp?.name || "New Stellar app"}</span>
+            </div>
+            <div className="hidden items-center rounded-md border border-white/[0.08] p-0.5 text-xs md:flex">
+              <button onClick={() => setActiveTab("preview")} className={`rounded px-3 py-1.5 ${activeTab === "preview" ? "bg-white text-black" : "text-neutral-400"}`}>Preview</button>
+              <button onClick={() => setActiveTab("code")} className={`rounded px-3 py-1.5 ${activeTab === "code" ? "bg-white text-black" : "text-neutral-400"}`}>Code</button>
+            </div>
+            <button className="rounded-md bg-white px-3 py-2 text-xs font-medium text-black">Publish</button>
+          </header>
+
+          <div className="flex flex-1 overflow-hidden">
+            <aside className="hidden w-[190px] shrink-0 border-r border-white/[0.07] bg-[#090909] p-2 xl:block">
+              <div className="mb-2 rounded-md border border-white/[0.08] px-3 py-2 text-xs text-neutral-400">
+                <Search className="mr-2 inline h-3.5 w-3.5" /> Search...
+              </div>
+              {["Overview", "App Users", "Data", "Analytics", "Marketing", "Domains", "Integrations", "Security", "Code", "Agents", "Workflows", "Emails", "Monitoring", "Settings"].map((label) => (
+                <button key={label} className="flex w-full items-center gap-2 rounded-md px-3 py-2 text-xs text-neutral-400 hover:bg-white/[0.05] hover:text-white">
+                  {label === "Analytics" ? <BarChart3 className="h-3.5 w-3.5" /> : label === "Domains" ? <Globe className="h-3.5 w-3.5" /> : <LayoutDashboard className="h-3.5 w-3.5" />}
+                  {label}
+                </button>
+              ))}
+            </aside>
+
+            <section className="flex-1 overflow-y-auto p-4 sm:p-6">
+              {currentApp ? (
+                activeTab === "preview" ? (
+                  <div className="mx-auto max-w-3xl">
+                    <div className="rounded-xl border border-white/[0.07] bg-[#0a0a0a] p-5">
+                      <div className="flex items-start justify-between gap-4">
+                        <div>
+                          <h2 className="text-2xl font-semibold">{currentApp.name}</h2>
+                          <p className="mt-2 max-w-xl text-sm text-neutral-400">{currentApp.description}</p>
+                        </div>
+                        <span className="rounded-md border border-white/[0.08] px-2 py-1 text-[11px] text-neutral-400">Created just now</span>
+                      </div>
+                      <div className="mt-5 grid gap-3 sm:grid-cols-2">
+                        <button className="rounded-lg border border-white/[0.08] p-4 text-left">
+                          <p className="text-sm font-medium">App Visibility</p>
+                          <p className="mt-1 text-xs text-neutral-500">Control who can access your application</p>
+                          <span className="mt-3 inline-block rounded-md border border-white/[0.08] px-3 py-2 text-xs"><Globe className="mr-2 inline h-3.5 w-3.5" />Public</span>
+                        </button>
+                        <button className="rounded-lg border border-white/[0.08] p-4 text-left">
+                          <p className="text-sm font-medium">Invite users</p>
+                          <p className="mt-1 text-xs text-neutral-500">Grow your user base</p>
+                          <span className="mt-3 inline-block rounded-md border border-white/[0.08] px-3 py-2 text-xs">Send invites</span>
+                        </button>
+                      </div>
+                    </div>
+                    <div className="mt-4 rounded-xl border border-white/[0.07] bg-[#0a0a0a] p-5">
+                      <p className="text-sm font-medium">Preview app</p>
+                      <div className="mt-4 rounded-xl border border-white/[0.08] bg-[#080a10] p-5">
+                        <h3 className="text-lg font-medium">{currentApp.name}</h3>
+                        <p className="mt-1 text-xs text-neutral-500">{formatCurrency(currentApp.priceUsd)} {currentApp.assetCode}</p>
+                        <button onClick={() => setIsSimulationOpen(true)} className="mt-5 w-full rounded-md bg-white py-2.5 text-sm font-medium text-black">
+                          Open transaction
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                ) : (
+                  <pre className="mx-auto max-w-3xl overflow-x-auto rounded-xl border border-white/[0.07] bg-[#0a0a0a] p-5 text-xs leading-6 text-neutral-300">
+                    {contractCodeSnippets[currentApp.templateType]}
+                  </pre>
+                )
+              ) : (
+                <div className="flex h-full items-center justify-center text-sm text-neutral-500">
+                  <Loader2 className="mr-2 h-4 w-4 animate-spin" /> Building your app...
+                </div>
+              )}
+            </section>
+          </div>
+        </main>
+      </div>
+    );
+  }
 
   return (
     <div className="flex h-screen flex-col bg-[#000000] text-[#EDEDED] overflow-hidden selection:bg-white/20 selection:text-white">
@@ -472,7 +931,7 @@ export default function DashboardPage() {
                   }`}
                 >
                   <div className="flex items-center gap-2">
-                    <CreditCard className="h-3.5 w-3.5 text-blue-400" />
+                    <CreditCard className="h-3.5 w-3.5 text-neutral-400" />
                     <span>Digital Product Checkout</span>
                   </div>
                   <ArrowRight className="h-3 w-3 opacity-60" />
