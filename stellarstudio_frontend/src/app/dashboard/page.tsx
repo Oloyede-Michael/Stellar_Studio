@@ -55,6 +55,7 @@ export default function DashboardPage() {
   );
   const [currentApp, setCurrentApp] = useState<GeneratedApp | null>(null);
   const [activeTab, setActiveTab] = useState<"preview" | "code" | "share">("preview");
+  const [mobileView, setMobileView] = useState<"builder" | "preview" | "code" | "share">("preview");
 
   const [isGenerating, setIsGenerating] = useState(false);
   const [isSimulationOpen, setIsSimulationOpen] = useState(false);
@@ -211,6 +212,8 @@ export default function DashboardPage() {
       ]);
       setCurrentApp(generated);
       setIsGenerating(false);
+      setMobileView("preview");
+      setActiveTab("preview");
     }, 1800);
   };
 
@@ -261,65 +264,69 @@ export default function DashboardPage() {
 
   return (
     <div className="flex h-screen flex-col bg-[#000000] text-[#EDEDED] overflow-hidden selection:bg-white/20 selection:text-white">
-      <header className="sticky top-0 z-30 flex h-16 w-full shrink-0 items-center justify-between border-b border-white/[0.08] bg-black/80 px-6 backdrop-blur-md">
-        <div className="flex items-center gap-6">
-          <Link href="/">
+      <header className="sticky top-0 z-30 flex h-16 w-full shrink-0 items-center justify-between border-b border-white/[0.08] bg-black/80 px-3 sm:px-6 backdrop-blur-md">
+        <div className="flex items-center gap-3 sm:gap-6 min-w-0">
+          <Link href="/" className="shrink-0">
             <BrandLogo size={18} />
           </Link>
-          <div className="hidden sm:flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-xs text-neutral-400">
+          <div className="hidden lg:flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-xs text-neutral-400">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
             <span className="font-mono text-[11px] text-neutral-300">Stellar Testnet Node</span>
           </div>
         </div>
 
-        <div className="flex items-center gap-3">
-          <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-3 py-1.5">
-            <span className="text-[11px] text-[#888888]">Balance</span>
+        <div className="flex items-center gap-1.5 sm:gap-3 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 rounded-lg border border-white/[0.08] bg-[#0A0A0A] px-2.5 sm:px-3 py-1.5">
+            <span className="hidden sm:inline text-[11px] text-[#888888]">Balance</span>
             <span className="font-mono text-xs font-medium text-[#EDEDED] tabular-nums">
-              {formatCurrency(availableBalance)} USDC
+              {formatCurrency(availableBalance)} <span className="hidden sm:inline text-[10px] text-neutral-400">USDC</span>
             </span>
           </div>
 
           <button
             onClick={handleAddTestFunds}
             disabled={isFunding}
-            className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 py-1.5 text-xs font-medium text-neutral-200 transition-colors hover:bg-white/[0.08] disabled:opacity-50"
+            className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-2.5 sm:px-3 py-1.5 text-xs font-medium text-neutral-200 transition-colors hover:bg-white/[0.08] disabled:opacity-50"
+            title="Add Test Funds"
           >
             {isFunding ? (
               <Loader2 className="h-3 w-3 animate-spin text-neutral-400" />
             ) : (
               <Plus className="h-3 w-3 text-neutral-400" />
             )}
-            <span>
+            <span className="hidden sm:inline">
               {isFunding
                 ? "Funding..."
                 : testFundsAdded
                 ? "Funded +$100.00"
                 : "+ Test Funds"}
             </span>
+            <span className="sm:hidden text-[11px]">
+              {isFunding ? "..." : "+$100"}
+            </span>
           </button>
 
           <button
             onClick={handleCopyAddress}
-            className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-3 py-1.5 text-xs font-mono text-neutral-300 transition-colors hover:bg-white/[0.06]"
+            className="flex items-center gap-1.5 sm:gap-2 rounded-lg border border-white/10 bg-white/[0.03] px-2 sm:px-3 py-1.5 text-xs font-mono text-neutral-300 transition-colors hover:bg-white/[0.06]"
             title={`Copy connected ${walletProvider || "Stellar"} address`}
           >
             {walletProvider === "freighter" ? (
-              <Wallet className="h-3 w-3 text-neutral-400" />
+              <Wallet className="h-3 w-3 text-neutral-400 shrink-0" />
             ) : (
-              <Fingerprint className="h-3 w-3 text-neutral-400" />
+              <Fingerprint className="h-3 w-3 text-neutral-400 shrink-0" />
             )}
-            <span>{truncatedWallet}</span>
+            <span className="hidden sm:inline">{truncatedWallet}</span>
             {copiedAddress ? (
-              <Check className="h-3 w-3 text-emerald-400" />
+              <Check className="h-3 w-3 text-emerald-400 shrink-0" />
             ) : (
-              <Copy className="h-3 w-3 text-neutral-500" />
+              <Copy className="h-3 w-3 text-neutral-500 shrink-0" />
             )}
           </button>
 
           <button
             onClick={handleSignOut}
-            className="rounded-lg p-2 text-neutral-400 hover:bg-white/[0.05] hover:text-white transition-colors"
+            className="rounded-lg p-1.5 sm:p-2 text-neutral-400 hover:bg-white/[0.05] hover:text-white transition-colors"
             title="Sign Out"
           >
             <LogOut className="h-4 w-4" />
@@ -327,8 +334,72 @@ export default function DashboardPage() {
         </div>
       </header>
 
+      {/* Mobile Navigation Tabs */}
+      <div className="md:hidden flex shrink-0 items-center border-b border-white/[0.08] bg-[#0A0A0A] px-3 py-2 z-20">
+        <div className="grid grid-cols-4 w-full gap-1 p-0.5 rounded-lg border border-white/[0.08] bg-[#111111] text-xs">
+          <button
+            onClick={() => setMobileView("builder")}
+            className={`flex items-center justify-center gap-1.5 py-1.5 rounded-md font-medium transition-colors ${
+              mobileView === "builder"
+                ? "bg-white text-black shadow-sm"
+                : "text-neutral-400 hover:text-white"
+            }`}
+          >
+            <Sparkles className="h-3 w-3 shrink-0" />
+            <span>Builder</span>
+            {isGenerating && <Loader2 className="h-2.5 w-2.5 animate-spin text-current" />}
+          </button>
+          <button
+            onClick={() => {
+              setMobileView("preview");
+              setActiveTab("preview");
+            }}
+            className={`flex items-center justify-center gap-1.5 py-1.5 rounded-md font-medium transition-colors ${
+              mobileView === "preview"
+                ? "bg-white text-black shadow-sm"
+                : "text-neutral-400 hover:text-white"
+            }`}
+          >
+            <Eye className="h-3 w-3 shrink-0" />
+            <span>Preview</span>
+          </button>
+          <button
+            onClick={() => {
+              setMobileView("code");
+              setActiveTab("code");
+            }}
+            className={`flex items-center justify-center gap-1.5 py-1.5 rounded-md font-medium transition-colors ${
+              mobileView === "code"
+                ? "bg-white text-black shadow-sm"
+                : "text-neutral-400 hover:text-white"
+            }`}
+          >
+            <Code2 className="h-3 w-3 shrink-0" />
+            <span>Code</span>
+          </button>
+          <button
+            onClick={() => {
+              setMobileView("share");
+              setActiveTab("share");
+            }}
+            className={`flex items-center justify-center gap-1.5 py-1.5 rounded-md font-medium transition-colors ${
+              mobileView === "share"
+                ? "bg-white text-black shadow-sm"
+                : "text-neutral-400 hover:text-white"
+            }`}
+          >
+            <Share2 className="h-3 w-3 shrink-0" />
+            <span>Share</span>
+          </button>
+        </div>
+      </div>
+
       <div className="flex flex-1 overflow-hidden flex-col md:flex-row">
-        <aside className="w-full md:w-[400px] shrink-0 border-b md:border-b-0 md:border-r border-white/[0.08] bg-[#0A0A0A] flex flex-col justify-between overflow-y-auto p-5">
+        <aside
+          className={`${
+            mobileView === "builder" ? "flex" : "hidden"
+          } md:flex w-full md:w-[380px] lg:w-[420px] shrink-0 border-b md:border-b-0 md:border-r border-white/[0.08] bg-[#0A0A0A] flex-col justify-between overflow-y-auto p-4 sm:p-5 flex-1 md:flex-initial`}
+        >
           <div className="space-y-6">
             <div>
               <div className="flex items-center gap-2 mb-1.5">
@@ -461,19 +532,47 @@ export default function DashboardPage() {
                 ))}
               </div>
             </div>
+
+            {currentApp && !isGenerating && (
+              <div className="md:hidden pt-1">
+                <button
+                  onClick={() => {
+                    setMobileView("preview");
+                    setActiveTab("preview");
+                  }}
+                  className="w-full flex items-center justify-between rounded-lg border border-emerald-500/20 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-emerald-400 font-medium transition-colors hover:bg-emerald-500/15"
+                >
+                  <div className="flex items-center gap-2 truncate">
+                    <Check className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{currentApp.name}</span>
+                  </div>
+                  <span className="flex items-center gap-1 shrink-0 font-mono text-[11px]">
+                    Preview App <ArrowRight className="h-3 w-3" />
+                  </span>
+                </button>
+              </div>
+            )}
           </div>
 
-          <div className="pt-4 border-t border-white/[0.06] flex items-center justify-between text-[11px] font-mono text-[#888888]">
+          <div className="pt-4 border-t border-white/[0.06] flex flex-wrap items-center justify-between gap-2 text-[11px] font-mono text-[#888888]">
             <span>Model: Soroban Agent v2</span>
             <span>RPC: testnet.stellar.org</span>
           </div>
         </aside>
 
-        <section className="flex-1 flex flex-col overflow-hidden bg-[#000000]">
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] px-6 py-3 bg-[#0A0A0A]/50 backdrop-blur-sm">
-            <div className="flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111111] p-0.5 text-xs">
+        <section
+          className={`${
+            mobileView !== "builder" ? "flex" : "hidden"
+          } md:flex flex-1 flex-col overflow-hidden bg-[#000000]`}
+        >
+          <div className="flex items-center justify-between gap-3 border-b border-white/[0.08] px-4 sm:px-6 py-2.5 sm:py-3 bg-[#0A0A0A]/50 backdrop-blur-sm shrink-0">
+            {/* Desktop Tabs */}
+            <div className="hidden md:flex items-center gap-1 rounded-lg border border-white/[0.08] bg-[#111111] p-0.5 text-xs">
               <button
-                onClick={() => setActiveTab("preview")}
+                onClick={() => {
+                  setActiveTab("preview");
+                  setMobileView("preview");
+                }}
                 className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
                   activeTab === "preview"
                     ? "bg-white text-black"
@@ -485,7 +584,10 @@ export default function DashboardPage() {
               </button>
 
               <button
-                onClick={() => setActiveTab("code")}
+                onClick={() => {
+                  setActiveTab("code");
+                  setMobileView("code");
+                }}
                 className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
                   activeTab === "code"
                     ? "bg-white text-black"
@@ -497,7 +599,10 @@ export default function DashboardPage() {
               </button>
 
               <button
-                onClick={() => setActiveTab("share")}
+                onClick={() => {
+                  setActiveTab("share");
+                  setMobileView("share");
+                }}
                 className={`flex items-center gap-1.5 rounded-md px-3 py-1 font-medium transition-colors ${
                   activeTab === "share"
                     ? "bg-white text-black"
@@ -509,19 +614,41 @@ export default function DashboardPage() {
               </button>
             </div>
 
+            {/* Mobile View Title */}
+            <div className="md:hidden flex items-center gap-1.5 text-xs font-medium text-neutral-300">
+              {activeTab === "preview" && (
+                <>
+                  <Eye className="h-3.5 w-3.5 text-neutral-400" />
+                  <span>Live Preview</span>
+                </>
+              )}
+              {activeTab === "code" && (
+                <>
+                  <Code2 className="h-3.5 w-3.5 text-neutral-400" />
+                  <span>Contract & Code</span>
+                </>
+              )}
+              {activeTab === "share" && (
+                <>
+                  <Share2 className="h-3.5 w-3.5 text-neutral-400" />
+                  <span>Shareable App</span>
+                </>
+              )}
+            </div>
+
             {currentApp && (
-              <div className="flex items-center gap-2">
+              <div className="flex items-center gap-1.5 sm:gap-2">
                 <button
                   onClick={handleCopyContract}
-                  className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2.5 py-1 text-xs font-mono text-neutral-300 transition-colors hover:bg-white/[0.06]"
+                  className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.03] px-2 sm:px-2.5 py-1 text-xs font-mono text-neutral-300 transition-colors hover:bg-white/[0.06]"
                   title="Copy Soroban contract address"
                 >
-                  <span className="text-[#888888]">Contract:</span>
+                  <span className="text-[#888888] hidden sm:inline">Contract:</span>
                   <span>{truncatedContract}</span>
                   {copiedContract ? (
-                    <Check className="h-3 w-3 text-emerald-400" />
+                    <Check className="h-3 w-3 text-emerald-400 shrink-0" />
                   ) : (
-                    <Copy className="h-3 w-3 text-neutral-500" />
+                    <Copy className="h-3 w-3 text-neutral-500 shrink-0" />
                   )}
                 </button>
 
@@ -529,7 +656,7 @@ export default function DashboardPage() {
                   href={`https://stellar.expert/explorer/testnet/contract/${currentApp.contractId}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] px-2 py-1 text-xs text-neutral-400 hover:text-white transition-colors"
+                  className="flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.03] p-1.5 sm:px-2 sm:py-1 text-xs text-neutral-400 hover:text-white transition-colors shrink-0"
                   title="View on Stellar Expert Explorer"
                 >
                   <ExternalLink className="h-3.5 w-3.5" />
@@ -538,10 +665,10 @@ export default function DashboardPage() {
             )}
           </div>
 
-          <div className="flex-1 overflow-y-auto p-6 flex flex-col justify-center items-center">
+          <div className="flex-1 overflow-y-auto px-4 py-6 sm:p-6 flex flex-col items-center">
             {currentApp && activeTab === "preview" && (
-              <div className="w-full max-w-md animate-in fade-in duration-200">
-                <div className="spotlight-card rounded-2xl p-6 shadow-2xl relative overflow-hidden">
+              <div className="w-full max-w-md my-auto animate-in fade-in duration-200">
+                <div className="spotlight-card rounded-2xl p-4 sm:p-6 shadow-2xl relative overflow-hidden">
                   <div className="flex items-center justify-between pb-4 border-b border-white/[0.08]">
                     <div className="flex items-center gap-2.5 min-w-0">
                       <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04]">
@@ -589,7 +716,7 @@ export default function DashboardPage() {
                       {currentApp.features.map((feat, idx) => (
                         <div key={idx} className="flex items-center gap-2 text-neutral-300">
                           <Check className="h-3 w-3 text-emerald-400 shrink-0" />
-                          <span>{feat}</span>
+                          <span className="break-words">{feat}</span>
                         </div>
                       ))}
                     </div>
@@ -597,10 +724,10 @@ export default function DashboardPage() {
                     <div className="pt-2">
                       <button
                         onClick={() => setIsSimulationOpen(true)}
-                        className="w-full inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-medium text-black transition-colors hover:bg-neutral-200"
+                        className="w-full inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-white px-3 sm:px-5 text-xs sm:text-sm font-medium text-black transition-colors hover:bg-neutral-200 text-center"
                       >
-                        <Shield className="h-4 w-4" />
-                        <span>
+                        <Shield className="h-4 w-4 shrink-0" />
+                        <span className="truncate">
                           {currentApp.templateType === "membership"
                             ? `Subscribe for ${formatCurrency(currentApp.priceUsd)} USDC`
                             : currentApp.templateType === "checkout"
@@ -610,8 +737,8 @@ export default function DashboardPage() {
                       </button>
                     </div>
 
-                    <div className="flex items-center justify-center gap-1.5 text-[11px] text-[#888888] font-mono pt-1">
-                      <Lock className="h-3 w-3" />
+                    <div className="flex items-center justify-center gap-1.5 text-[10px] sm:text-[11px] text-[#888888] font-mono pt-1 text-center">
+                      <Lock className="h-3 w-3 shrink-0" />
                       <span>Pre-Transaction Simulation Required Before Signing</span>
                     </div>
                   </div>
@@ -620,21 +747,21 @@ export default function DashboardPage() {
             )}
 
             {currentApp && activeTab === "code" && (
-              <div className="w-full max-w-2xl space-y-4 animate-in fade-in duration-200">
-                <div className="spotlight-card rounded-xl p-5 space-y-4">
+              <div className="w-full max-w-2xl my-auto space-y-4 animate-in fade-in duration-200">
+                <div className="spotlight-card rounded-xl p-4 sm:p-5 space-y-4">
                   <div className="flex items-center justify-between pb-3 border-b border-white/[0.08]">
-                    <div className="flex items-center gap-2">
-                      <Terminal className="h-4 w-4 text-neutral-400" />
-                      <span className="text-xs font-mono text-[#EDEDED]">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <Terminal className="h-4 w-4 text-neutral-400 shrink-0" />
+                      <span className="text-xs font-mono text-[#EDEDED] truncate">
                         Soroban Smart Contract Specification
                       </span>
                     </div>
-                    <span className="text-[11px] font-mono text-neutral-500">
+                    <span className="text-[11px] font-mono text-neutral-500 shrink-0">
                       Rust SDK 21.0
                     </span>
                   </div>
 
-                  <div className="grid grid-cols-2 gap-3 text-xs">
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div className="rounded-lg border border-white/[0.06] bg-[#111111] p-3">
                       <span className="text-[#888888]">Connected Asset</span>
                       <div className="font-mono text-neutral-200 mt-0.5">
@@ -657,14 +784,14 @@ export default function DashboardPage() {
                     <span className="text-[11px] font-medium uppercase tracking-wider text-[#888888] block mb-1.5">
                       Contract Address & Deploy Hash
                     </span>
-                    <div className="rounded-lg border border-white/[0.06] bg-[#111111] p-3 font-mono text-[11px] text-neutral-300 space-y-1">
+                    <div className="rounded-lg border border-white/[0.06] bg-[#111111] p-3 font-mono text-[11px] text-neutral-300 space-y-1.5 break-all">
                       <div>
                         <span className="text-neutral-500">Contract ID: </span>
-                        {currentApp.contractId}
+                        <span>{currentApp.contractId}</span>
                       </div>
                       <div>
                         <span className="text-neutral-500">Deploy Hash: </span>
-                        {currentApp.deployTxHash}
+                        <span>{currentApp.deployTxHash}</span>
                       </div>
                     </div>
                   </div>
@@ -673,7 +800,7 @@ export default function DashboardPage() {
                     <span className="text-[11px] font-medium uppercase tracking-wider text-[#888888] block mb-1.5">
                       Generated Contract Source
                     </span>
-                    <pre className="rounded-lg border border-white/[0.06] bg-[#111111] p-3 font-mono text-[11px] text-neutral-300 overflow-x-auto max-h-60">
+                    <pre className="rounded-lg border border-white/[0.06] bg-[#111111] p-3 font-mono text-[10px] sm:text-[11px] text-neutral-300 overflow-x-auto max-h-60 leading-relaxed">
                       {contractCodeSnippets[currentApp.templateType]}
                     </pre>
                   </div>
@@ -682,8 +809,8 @@ export default function DashboardPage() {
             )}
 
             {currentApp && activeTab === "share" && (
-              <div className="w-full max-w-lg space-y-5 animate-in fade-in duration-200">
-                <div className="spotlight-card rounded-xl p-6 space-y-5 text-center">
+              <div className="w-full max-w-lg my-auto space-y-5 animate-in fade-in duration-200">
+                <div className="spotlight-card rounded-xl p-4 sm:p-6 space-y-4 sm:space-y-5 text-center">
                   <div className="mx-auto flex h-12 w-12 items-center justify-center rounded-xl border border-white/[0.08] bg-white/[0.02]">
                     <Share2 className="h-6 w-6 text-white" />
                   </div>
@@ -697,16 +824,16 @@ export default function DashboardPage() {
                     </p>
                   </div>
 
-                  <div className="flex items-center gap-2 rounded-lg border border-white/[0.08] bg-[#111111] p-2">
+                  <div className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 rounded-lg border border-white/[0.08] bg-[#111111] p-2">
                     <input
                       type="text"
                       readOnly
                       value={shareableUrl}
-                      className="flex-1 bg-transparent px-2 text-xs font-mono text-neutral-300 focus:outline-none"
+                      className="flex-1 bg-transparent px-2 py-1 text-xs font-mono text-neutral-300 focus:outline-none truncate"
                     />
                     <button
                       onClick={handleCopyShareUrl}
-                      className="inline-flex items-center gap-1.5 rounded-md bg-white px-3 py-1.5 text-xs font-medium text-black hover:bg-neutral-200 transition-colors"
+                      className="inline-flex items-center justify-center gap-1.5 rounded-md bg-white px-3 py-2 sm:py-1.5 text-xs font-medium text-black hover:bg-neutral-200 transition-colors shrink-0"
                     >
                       {copiedShareUrl ? (
                         <>
@@ -724,7 +851,7 @@ export default function DashboardPage() {
 
                   <div className="text-left rounded-lg border border-white/[0.06] bg-black/40 p-3 space-y-1 text-xs">
                     <span className="text-[#888888] text-[11px] font-mono">Embed Widget (IFrame):</span>
-                    <pre className="font-mono text-[11px] text-neutral-400 overflow-x-auto p-1">
+                    <pre className="font-mono text-[10px] sm:text-[11px] text-neutral-400 overflow-x-auto p-1">
                       {`<iframe src="${shareableUrl}" width="420" height="520" frameborder="0"></iframe>`}
                     </pre>
                   </div>
