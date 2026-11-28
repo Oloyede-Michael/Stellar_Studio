@@ -2,6 +2,12 @@
 
 The starter proves one full contract workflow. It stores a 32-byte digest on Stellar and lets the wallet selected at deployment update it. The workspace can build other Soroban contracts by replacing the Rust source and its tests.
 
+## Serve the workspace API
+
+Run `python -m modal deploy --strategy=recreate modal_backend.py` from this directory after installing the requirements. The web function requires a Modal proxy token. The Next.js server forwards requests with that credential. The API container owns SQLite on the `stella-studio-projects` Volume. Builds run as separate Modal functions and the API records their results when a project is polled.
+
+For local API development, run `python studio_server.py`. See the [frontend setup](../README.md#run-studio-with-a-hosted-backend) for the API URL and proxy configuration.
+
 ## Run the Modal smoke test
 
 Use Python 3.11 or newer and an authenticated Modal profile. Run these commands from this directory.
@@ -24,6 +30,8 @@ python -m modal run contract_runtime.py::agent --prompt "Build an owner-controll
 ```
 
 Set `STELLA_MODEL_API_KEY` in the invoking process if the endpoint expects bearer authentication. For Modal proxy authentication, use the proxy token ID and secret joined with a period. [Modal proxy token guide](https://modal.com/docs/guide/webhook-proxy-auth)
+
+For the hosted API, put `STELLA_MODEL_BASE_URL`, `STELLA_MODEL_NAME` and the optional `STELLA_MODEL_API_KEY` in a Modal Secret. Set `STELLA_MODEL_SECRET` to the secret name in your deploy terminal and redeploy the API. The workspace API proxy token and the model API key are configured independently.
 
 The CLI exports the generated Rust project and Wasm under `build/generated` after a passing build. Use `--output` to give another run its own destination.
 

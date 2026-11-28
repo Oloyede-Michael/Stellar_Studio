@@ -1,0 +1,60 @@
+"""Deploy with: python -m modal deploy --strategy=recreate modal_backend.py"""
+
+import os
+from http.server import ThreadingHTTPServer
+from pathlib import Path
+from threading import Thread
+
+import modal
+
+from contract_runtime import STARTER, UserRuntimes, image as sandbox_image
+from studio_server import Handler, Studio, run_build
+
+APP_NAME = "stella-studio-api"
+PORT = 8090
+STORE = Path("/studio-data")
+app = modal.App(APP_NAME)
+projects = modal.Volume.from_name("stella-studio-projects", create_if_missing=True)
+model_secret_name = os.environ.get("STELLA_MODEL_SECRET", "").strip()
+model_secrets = [modal.Secret.from_name(model_secret_name)] if model_secret_name else []
+
+
+def with_workspace_sources(base):
+    return (
+        base.add_local_python_source("contract_runtime", "contract_agent", "stellar_reference", "studio_server")
+        .add_local_dir(STARTER, "/root/contracts/starter",
+                       ignore=["target/**", "**/__pycache__/**", ".env*"])
+        .add_local_dir(Path(__file__).resolve().parent / "docs" / "stellar", "/root/docs/stellar")
+    )
+
+
+@app.function(image=with_workspace_sources(sandbox_image), timeout=1800,
+              max_containers=2, secrets=model_secrets)
+def build_workspace(owner, project_id, sources, prompt):
+    runtimes = UserRuntimes(modal.App.lookup(APP_NAME))
+    try:
+        return run_build(runtimes, owner, project_id, sources, prompt)
+    finally:
+        runtimes.close(user_id=owner, project_id=project_id)
+
+
+def enqueue_build(owner, project_id, sources, prompt):
+    return build_workspace.spawn(owner, project_id, sources, prompt).object_id
+
+
+def fetch_build(build_id):
+    return modal.FunctionCall.from_id(build_id).get(timeout=0)
+
+
+@app.function(
+    image=with_workspace_sources(modal.Image.debian_slim(python_version="3.11")),
+    volumes={str(STORE): projects},
+    max_containers=1,
+    secrets=model_secrets,
+)
+@modal.web_server(PORT, label="stella-studio-api", startup_timeout=60, requires_proxy_auth=True)
+def workspace_api():
+    Handler.studio = Studio(STORE / "studio.sqlite3", spawn_build=enqueue_build,
+                            fetch_build=fetch_build, checkpoint=projects.commit)
+    server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+    Thread(target=server.serve_forever, daemon=True).start()

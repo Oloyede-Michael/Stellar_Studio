@@ -1,4 +1,4 @@
-"""Local Studio API. Next.js proxies requests here on the same origin."""
+"""Studio workspace API shared by local development and the Modal web function."""
 
 import argparse
 import json
@@ -33,27 +33,42 @@ class RequestError(Exception):
 
 
 class Studio:
-    def __init__(self, database: Path) -> None:
+    def __init__(self, database: Path, *, spawn_build=None, fetch_build=None, checkpoint=None) -> None:
         self.database = database
         self.database.parent.mkdir(parents=True, exist_ok=True)
         self.starter = {path: (STARTER / path).read_text(encoding="utf-8") for path in SOURCE_PATHS}
-        self.jobs = ThreadPoolExecutor(max_workers=2)
+        self.spawn_build = spawn_build
+        self.fetch_build = fetch_build
+        self.checkpoint = checkpoint
+        self.write_lock = Lock()
+        self.jobs = ThreadPoolExecutor(max_workers=2) if spawn_build is None else None
         self.runtime_lock = Lock()
         self.runtimes = None
-        with self.db() as db:
+        with self.db(write=True) as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS projects (
                     id TEXT PRIMARY KEY, owner TEXT NOT NULL, name TEXT NOT NULL,
                     source TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'draft',
                     log TEXT NOT NULL DEFAULT '', summary TEXT NOT NULL DEFAULT '',
-                    wasm BLOB, wasm_hash TEXT, preview TEXT,
+                    wasm BLOB, wasm_hash TEXT, preview TEXT, build_id TEXT,
                     updated_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
                 )
             """)
-            db.execute("UPDATE projects SET status='failed', log='Build interrupted by a server restart.' WHERE status='running'")
+            columns = {row["name"] for row in db.execute("PRAGMA table_info(projects)")}
+            if "build_id" not in columns:
+                db.execute("ALTER TABLE projects ADD COLUMN build_id TEXT")
+            db.execute("""UPDATE projects SET status='failed', log='Build interrupted by a server restart.'
+                          WHERE status='running' AND build_id IS NULL""")
 
     @contextmanager
-    def db(self):
+    def db(self, *, write=False):
+        if write:
+            with self.write_lock:
+                with self.db() as connection:
+                    yield connection
+                if self.checkpoint:
+                    self.checkpoint()
+            return
         with closing(sqlite3.connect(self.database, timeout=10)) as connection:
             connection.row_factory = sqlite3.Row
             with connection:
@@ -61,7 +76,7 @@ class Studio:
 
     @staticmethod
     def project(db, owner: str, project_id: str, *, artifact: bool = False):
-        fields = "wasm" if artifact else "id, name, source, status, log, summary, wasm_hash, preview, updated_at"
+        fields = "wasm" if artifact else "id, name, source, status, log, summary, wasm_hash, preview, updated_at, build_id"
         row = db.execute(f"SELECT {fields} FROM projects WHERE owner=? AND id=?", (owner, project_id)).fetchone()
         if row is None:
             raise RequestError(HTTPStatus.NOT_FOUND, "Project not found.")
@@ -73,30 +88,62 @@ class Studio:
                 if self.runtimes is None:
                     app = modal.App.lookup("stella-studio-workspaces", create_if_missing=True)
                     self.runtimes = UserRuntimes(app)
-            runtime = self.runtimes.open(user_id=owner, project_id=project_id)
-            for path, contents in sources.items():
-                runtime.replace_source(path, contents)
-            summary = ""
-            if prompt:
-                result = build_contract(prompt, runtime, ModelEndpoint.from_environment())
-                sources, summary, build = result.sources, result.summary, result.build
-            else:
-                build = runtime.build_and_test()
-            log = "\n\n".join(
-                f"{label}\n{stage.log}" for label, stage in (
-                    ("Contract build", build.build), ("Preview build", build.frontend), ("Contract tests", build.tests),
-                ) if stage is not None
-            )
-            status = "passed" if build.wasm is not None else "failed"
-            wasm, wasm_hash, preview = build.wasm, build.wasm_sha256, build.preview
+            result = run_build(self.runtimes, owner, project_id, sources, prompt)
         except Exception as error:
-            status, log, summary = "failed", str(error)[:4000], ""
-            wasm = wasm_hash = preview = None
-        with self.db() as db:
+            result = failed_build(sources, error)
+        self.record_build(owner, project_id, None, result)
+
+    def record_build(self, owner, project_id, build_id, result):
+        sources, status, log, summary, wasm, wasm_hash, preview = result
+        with self.db(write=True) as db:
             db.execute("""UPDATE projects SET source=?, status=?, log=?, summary=?, wasm=?, wasm_hash=?,
-                        preview=?, updated_at=CURRENT_TIMESTAMP WHERE owner=? AND id=?""",
+                        preview=?, build_id=NULL, updated_at=CURRENT_TIMESTAMP
+                        WHERE owner=? AND id=? AND status='running' AND build_id IS ?""",
                        (json.dumps(sources), status, log[-96000:], summary[:8000], wasm, wasm_hash,
-                        preview, owner, project_id))
+                        preview, owner, project_id, build_id))
+
+    def reconcile_build(self, owner, project_id):
+        if not self.fetch_build:
+            return
+        with self.db() as db:
+            row = self.project(db, owner, project_id)
+        if not row["build_id"]:
+            return
+        try:
+            result = self.fetch_build(row["build_id"])
+        except modal.exception.FunctionTimeoutError:
+            result = failed_build(json.loads(row["source"]), "The build timed out. Run it again.")
+        except TimeoutError:
+            return
+        except Exception:
+            result = failed_build(json.loads(row["source"]), "This build could not be recovered. Run it again.")
+        self.record_build(owner, project_id, row["build_id"], result)
+
+
+def failed_build(sources, error):
+    return sources, "failed", str(error)[:4000], "", None, None, None
+
+
+def run_build(runtimes, owner, project_id, sources, prompt):
+    try:
+        runtime = runtimes.open(user_id=owner, project_id=project_id)
+        for path, contents in sources.items():
+            runtime.replace_source(path, contents)
+        summary = ""
+        if prompt:
+            result = build_contract(prompt, runtime, ModelEndpoint.from_environment())
+            sources, summary, build = result.sources, result.summary, result.build
+        else:
+            build = runtime.build_and_test()
+        log = "\n\n".join(
+            f"{label}\n{stage.log}" for label, stage in (
+                ("Contract build", build.build), ("Preview build", build.frontend), ("Contract tests", build.tests),
+            ) if stage is not None
+        )
+        status = "passed" if build.wasm is not None else "failed"
+        return sources, status, log, summary, build.wasm, build.wasm_sha256, build.preview
+    except Exception as error:
+        return failed_build(sources, error)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -114,6 +161,9 @@ class Handler(BaseHTTPRequestHandler):
     def handle_api(self, method: str):
         self.new_cookie = None
         try:
+            if method == "GET" and self.path == "/health":
+                self.write_json({"status": "ok", "service": "stella-workspace"})
+                return
             if method != "GET" and self.headers.get("X-Stella-Request") != "1":
                 raise RequestError(HTTPStatus.FORBIDDEN, "Workspace request required.")
             owner = self.owner()
@@ -122,6 +172,10 @@ class Handler(BaseHTTPRequestHandler):
             self.write_json({"error": str(error)}, error.status)
         except (TypeError, ValueError, UnicodeError):
             self.write_json({"error": "Invalid workspace request."}, HTTPStatus.BAD_REQUEST)
+        except Exception:
+            self.log_error("Workspace operation failed")
+            self.write_json({"error": "The workspace service could not complete the request."},
+                            HTTPStatus.SERVICE_UNAVAILABLE)
 
     def owner(self):
         cookie = SimpleCookie()
@@ -173,7 +227,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not isinstance(name, str) or not 0 < len(name.strip()) <= 80:
                     raise RequestError(HTTPStatus.BAD_REQUEST, "Use a project name between 1 and 80 characters.")
                 project_id = uuid4().hex
-                with self.studio.db() as db:
+                with self.studio.db(write=True) as db:
                     db.execute("INSERT INTO projects (id, owner, name, source) VALUES (?, ?, ?, ?)",
                                (project_id, owner, name.strip(), json.dumps(self.studio.starter)))
                 self.write_json({"id": project_id}, HTTPStatus.CREATED)
@@ -183,6 +237,8 @@ class Handler(BaseHTTPRequestHandler):
             raise RequestError(HTTPStatus.NOT_FOUND, "Workspace route not found.")
         project_id, action = match.groups()
 
+        if method == "GET":
+            self.studio.reconcile_build(owner, project_id)
         if method == "GET":
             with self.studio.db() as db:
                 row = self.studio.project(db, owner, project_id, artifact=action == "wasm")
@@ -195,6 +251,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if action is None:
                 data = dict(row)
+                del data["build_id"]
                 data["source"] = json.loads(data["source"])
                 self.write_json(data)
                 return
@@ -211,16 +268,19 @@ class Handler(BaseHTTPRequestHandler):
                 raise RequestError(HTTPStatus.BAD_REQUEST, "Send the workspace's five source files within 128 KiB each.")
             if prompt and not os.environ.get("STELLA_MODEL_BASE_URL", "").strip():
                 raise RequestError(HTTPStatus.SERVICE_UNAVAILABLE, "Set STELLA_MODEL_BASE_URL to enable the model.")
-            with self.studio.db() as db:
+            with self.studio.db(write=True) as db:
                 db.execute("BEGIN IMMEDIATE")
                 row = self.studio.project(db, owner, project_id)
                 if row["status"] == "running":
                     raise RequestError(HTTPStatus.CONFLICT, "A build is already running.")
                 if action == "build" or source != json.loads(row["source"]):
+                    build_id = (self.studio.spawn_build(owner, project_id, source, prompt)
+                                if action and self.studio.spawn_build else None)
                     db.execute("""UPDATE projects SET source=?, status=?, log='', summary='', wasm=NULL,
-                                wasm_hash=NULL, preview=NULL, updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner=?""",
-                               (json.dumps(source), "running" if action else "draft", project_id, owner))
-            if action == "build":
+                                wasm_hash=NULL, preview=NULL, build_id=?, updated_at=CURRENT_TIMESTAMP
+                                WHERE id=? AND owner=?""",
+                               (json.dumps(source), "running" if action else "draft", build_id, project_id, owner))
+            if action == "build" and self.studio.jobs is not None:
                 self.studio.jobs.submit(self.studio.build, owner, project_id, source, prompt)
             self.write_json({"id": project_id}, HTTPStatus.ACCEPTED if action else HTTPStatus.OK)
             return
