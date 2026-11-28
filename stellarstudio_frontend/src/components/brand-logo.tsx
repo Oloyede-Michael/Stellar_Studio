@@ -45,7 +45,7 @@ export function BrandLogo({
         <BrandIcon size={size} />
       </div>
       {showText && (
-        <span className="text-[14px] font-medium tracking-tight text-[#EDEDED]">
+        <span className="text-[14px] font-medium tracking-tight text-[#EDEDED] whitespace-nowrap">
           Stellar Studio
         </span>
       )}
