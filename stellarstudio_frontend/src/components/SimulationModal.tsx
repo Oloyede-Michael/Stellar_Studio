@@ -44,8 +44,8 @@ export function SimulationModal({
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
-      <div className="relative w-full max-w-md rounded-xl border border-white/8 bg-[#0A0A0A] p-6 shadow-2xl spotlight-card">
+    <div className="fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-4 bg-black/80 backdrop-blur-sm animate-in fade-in duration-150">
+      <div className="relative w-full max-w-md max-h-[92vh] overflow-y-auto rounded-xl border border-white/8 bg-[#0A0A0A] p-4 sm:p-6 shadow-2xl spotlight-card">
         <div className="flex items-center justify-between pb-4 border-b border-white/8">
           <div className="flex items-center gap-2">
             <div className="flex h-6 w-6 items-center justify-center rounded-md border border-white/10 bg-white/4">
@@ -82,10 +82,13 @@ export function SimulationModal({
             </div>
 
             <div className="space-y-2.5 rounded-lg border border-white/6 bg-white/2 p-3.5 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-[#888888]">Contract Called</span>
-                <span className="font-mono text-neutral-300 tabular-nums">
-                  {simulation.contractId} ({simulation.functionName})
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-1">
+                <span className="text-[#888888] shrink-0">Contract Called</span>
+                <span
+                  className="font-mono text-neutral-300 tabular-nums break-all sm:break-normal sm:truncate sm:max-w-[220px]"
+                  title={`${simulation.contractId} (${simulation.functionName})`}
+                >
+                  {simulation.contractId.substring(0, 8)}...{simulation.contractId.substring(simulation.contractId.length - 8)} ({simulation.functionName})
                 </span>
               </div>
 
@@ -124,7 +127,7 @@ export function SimulationModal({
               </div>
             </div>
 
-            <div className="flex items-center justify-between pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-1 pt-1">
               <span className="text-[11px] font-mono text-[#888888]">
                 Stellar Testnet RPC Node
               </span>
@@ -134,11 +137,11 @@ export function SimulationModal({
               </div>
             </div>
 
-            <div className="flex items-center justify-end gap-3 pt-3 border-t border-white/8">
+            <div className="flex items-center justify-end gap-2.5 sm:gap-3 pt-3 border-t border-white/8">
               <button
                 type="button"
                 onClick={onClose}
-                className="rounded-lg border border-white/10 bg-white/4 px-4 py-2 text-xs font-medium text-neutral-300 hover:bg-white/8 transition-colors"
+                className="flex-1 sm:flex-none justify-center rounded-lg border border-white/10 bg-white/4 px-4 py-2 text-xs font-medium text-neutral-300 hover:bg-white/8 transition-colors text-center"
               >
                 Cancel
               </button>
@@ -146,7 +149,7 @@ export function SimulationModal({
                 type="button"
                 onClick={handleConfirm}
                 disabled={!simulation.passed}
-                className="inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-xs font-medium text-black hover:bg-neutral-200 transition-colors disabled:opacity-40"
+                className="flex-1 sm:flex-none justify-center inline-flex items-center gap-2 rounded-lg bg-white px-4 py-2 text-xs font-medium text-black hover:bg-neutral-200 transition-colors disabled:opacity-40 text-center"
               >
                 <span>Confirm & Sign</span>
                 <ArrowRight className="h-3.5 w-3.5" />
