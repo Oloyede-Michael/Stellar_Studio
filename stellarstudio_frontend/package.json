@@ -9,11 +9,16 @@
     "lint": "eslint"
   },
   "dependencies": {
+    "@stellar/freighter-api": "^6.0.1",
+    "@stellar/stellar-sdk": "^17.4.0",
     "@tailwindcss/postcss": "^4.3.5",
+    "lucide-react": "^1.82.0",
     "next": "16.4.6",
     "postcss": "^8.5.34",
     "react": "19.3.0",
-    "react-dom": "19.3.0"
+    "react-dom": "19.3.0",
+    "smart-account-kit": "^0.11.0",
+    "zod": "^4.6.7"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
