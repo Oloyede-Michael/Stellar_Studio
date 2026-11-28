@@ -27,7 +27,7 @@ import {
 import { GeneratedApp, BuildStage } from "@/types/studio";
 import { studioService } from "@/services/studioService";
 import { contractCodeSnippets } from "@/data/mock-apps";
-import { BrandLogo } from "@/components/brand-logo";
+import { BrandLogo, BrandIcon } from "@/components/brand-logo";
 import { SimulationModal } from "@/components/SimulationModal";
 import { TxStatusToast, TxStage } from "@/components/TxStatusToast";
 import { useWallet } from "@/context/WalletContext";
@@ -543,15 +543,15 @@ export default function DashboardPage() {
               <div className="w-full max-w-md animate-in fade-in duration-200">
                 <div className="spotlight-card rounded-2xl p-6 shadow-2xl relative overflow-hidden">
                   <div className="flex items-center justify-between pb-4 border-b border-white/[0.08]">
-                    <div className="flex items-center gap-2">
-                      <div className="flex h-7 w-7 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04]">
-                        <BrandLogo size={14} className="gap-0" />
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <div className="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-white/10 bg-white/[0.04]">
+                        <BrandIcon size={14} />
                       </div>
-                      <span className="text-xs font-mono text-neutral-400">
+                      <span className="text-xs font-mono font-medium text-neutral-300 truncate">
                         {currentApp.name}
                       </span>
                     </div>
-                    <span className="rounded-full border border-white/10 bg-white/[0.03] px-2 py-0.5 text-[10px] font-mono text-neutral-300">
+                    <span className="shrink-0 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-[10px] font-mono text-neutral-300">
                       Stellar Testnet
                     </span>
                   </div>
