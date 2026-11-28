@@ -26,10 +26,10 @@ export default function EntryPage() {
       <div className="absolute inset-0 grid-pattern pointer-events-none opacity-60" />
       <div className="absolute top-0 left-0 right-0 h-[480px] hero-radial-glow pointer-events-none" />
 
-      <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-6 border-b border-white/[0.08]">
-        <div className="flex items-center gap-4">
+      <header className="relative z-10 mx-auto flex h-16 w-full max-w-6xl items-center justify-between px-4 sm:px-6 border-b border-white/[0.08]">
+        <div className="flex items-center gap-3 sm:gap-4">
           <BrandLogo size={18} />
-          <div className="flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-xs text-neutral-300">
+          <div className="hidden sm:flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-xs text-neutral-300">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]" />
             <span className="font-mono text-[11px] text-neutral-300">Testnet Live</span>
           </div>
@@ -39,16 +39,16 @@ export default function EntryPage() {
           {truncated ? (
             <Link
               href="/dashboard"
-              className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs font-mono text-neutral-200 transition-colors hover:bg-white/[0.08]"
+              className="flex items-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-3 sm:px-3.5 py-1.5 text-xs font-mono text-neutral-200 transition-colors hover:bg-white/[0.08]"
             >
-              <span className="text-[#888888]">Connected:</span>
+              <span className="text-[#888888] hidden sm:inline">Connected:</span>
               <span>{truncated}</span>
               <ArrowRight className="h-3 w-3" />
             </Link>
           ) : (
             <button
               onClick={() => openAuth("signin")}
-              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3.5 py-1.5 text-xs font-medium text-neutral-200 transition-colors hover:bg-white/[0.08]"
+              className="flex items-center gap-1.5 rounded-lg border border-white/10 bg-white/[0.04] px-3 sm:px-3.5 py-1.5 text-xs font-medium text-neutral-200 transition-colors hover:bg-white/[0.08]"
             >
               <Fingerprint className="h-3.5 w-3.5 text-neutral-400" />
               <span>Sign In</span>
@@ -57,7 +57,7 @@ export default function EntryPage() {
         </div>
       </header>
 
-      <main className="relative z-10 mx-auto flex flex-1 w-full max-w-6xl flex-col justify-center px-6 py-20 lg:py-28">
+      <main className="relative z-10 mx-auto flex flex-1 w-full max-w-6xl flex-col justify-center px-4 sm:px-6 py-16 sm:py-20 lg:py-28">
         <div className="mx-auto flex max-w-3xl flex-col items-center text-center">
           <div className="mb-6 inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs text-neutral-400">
             <span className="font-mono text-[11px] text-neutral-300">Smart Wallets & Freighter</span>
@@ -65,15 +65,15 @@ export default function EntryPage() {
             <span>Passkey native or browser extension</span>
           </div>
 
-          <h1 className="text-4xl font-medium tracking-tight text-[#EDEDED] sm:text-6xl sm:leading-[1.1]">
+          <h1 className="text-3xl font-medium tracking-tight text-[#EDEDED] sm:text-6xl sm:leading-[1.1]">
             Turn plain-English ideas into live Stellar apps.
           </h1>
 
-          <p className="mt-6 max-w-2xl text-base text-[#888888] sm:text-lg">
+          <p className="mt-4 sm:mt-6 max-w-2xl text-sm sm:text-lg text-[#888888]">
             Describe a payment or membership experience. Stellar Studio generates the app, explains every transaction before you sign, and deploys to Testnet.
           </p>
 
-          <div className="mt-8 flex flex-col items-center gap-3 sm:flex-row">
+          <div className="mt-8 flex flex-col w-full sm:w-auto items-stretch sm:items-center gap-3 sm:flex-row">
             <button
               onClick={() => openAuth("signup")}
               className="inline-flex h-11 items-center justify-center gap-2 rounded-lg bg-white px-5 text-sm font-medium text-black transition-colors hover:bg-neutral-200"
