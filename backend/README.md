@@ -31,7 +31,28 @@ python -m modal run contract_runtime.py::agent --prompt "Build an owner-controll
 
 Set `STELLA_MODEL_API_KEY` in the invoking process if the endpoint expects bearer authentication. For Modal proxy authentication, use the proxy token ID and secret joined with a period. [Modal proxy token guide](https://modal.com/docs/guide/webhook-proxy-auth)
 
-For the hosted API, put `STELLA_MODEL_BASE_URL`, `STELLA_MODEL_NAME` and the optional `STELLA_MODEL_API_KEY` in a Modal Secret. Set `STELLA_MODEL_SECRET` to the secret name in your deploy terminal and redeploy the API. The workspace API proxy token and the model API key are configured independently.
+### Deploy the hosted model
+
+Studio uses Qwen3.8-27B through a private Modal Dedicated Endpoint. Create the endpoint once in the same environment as the workspace API.
+
+```powershell
+python -m modal endpoint create --env main --name stella-studio-qwen --model Qwen/Qwen3.8-27B --routing-region us-east --min-containers 0 --max-containers 1 --scaledown-window 240
+```
+
+Once provisioning finishes, run `python -m modal endpoint info stella-studio-qwen --env main` for the service URL. Create a Modal Secret called `stella-studio-model` in that environment with these values. [Dedicated Endpoints](https://modal.com/docs/guide/endpoints) · [Proxy tokens](https://modal.com/docs/guide/webhook-proxy-auth)
+
+| Secret key | Value |
+| --- | --- |
+| `STELLA_MODEL_BASE_URL` | The endpoint service URL followed by `/v1` |
+| `STELLA_MODEL_NAME` | The endpoint's served model name, `stella-studio-qwen` |
+| `STELLA_MODEL_API_KEY` | A model proxy token ID and secret joined by a period |
+
+Deploy the workspace API from this directory with the secret attached. Include this setting on subsequent redeploys to keep **Generate and test** enabled.
+
+```powershell
+$env:STELLA_MODEL_SECRET = 'stella-studio-model'
+python -m modal deploy --env main --strategy=recreate modal_backend.py
+```
 
 The CLI exports the generated Rust project and Wasm under `build/generated` after a passing build. Use `--output` to give another run its own destination.
 
