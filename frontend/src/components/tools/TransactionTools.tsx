@@ -34,15 +34,15 @@ const emptyPayment: PaymentInput = {
 
 /* ─── Shared class strings ──────────────────────────────────────────────── */
 const toolForm =
-  "grid gap-[14px] p-[18px] border border-[#302739] rounded-xl bg-[#110e17] max-w-[875px]";
+  "grid gap-3.5 p-4.5 border border-[#302739] rounded-xl bg-[#110e17] max-w-218.75";
 const toolNote = "text-[#bcadc8] text-[13px] leading-[1.55]";
-const actions = "flex flex-wrap gap-[7px]";
+const actions = "flex flex-wrap gap-1.75";
 const btn =
-  "min-h-[34px] inline-flex items-center justify-center gap-[7px] px-[11px] py-[6px] border border-[#3b3346] rounded-lg bg-[#191520] text-[13px] font-[550] cursor-pointer hover:border-[#a58acb] disabled:cursor-default disabled:opacity-55";
+  "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#3b3346] rounded-lg bg-[#191520] text-[13px] font-[550] cursor-pointer hover:border-[#a58acb] disabled:cursor-default disabled:opacity-55";
 const fieldGrid =
-  "grid [grid-template-columns:repeat(auto-fit,minmax(208px,1fr))] gap-[10px]";
+  "grid grid-cols-[repeat(auto-fit,minmax(208px,1fr))] gap-2.5";
 const inputCls =
-  "py-[8px] px-[9px] border border-[#3b3048] rounded-lg bg-[#0e0b14] text-[#f1edf7] text-[13px]";
+  "py-2 px-2.25 border border-[#3b3048] rounded-lg bg-[#0e0b14] text-[#f1edf7] text-[13px]";
 
 function describe(transaction: Envelope) {
   return {
@@ -132,13 +132,13 @@ export function TransactionTools({
     <div className={toolForm}>
       {/* studio-transaction-inputs */}
       <fieldset
-        className="grid min-w-0 gap-[14px]"
+        className="grid min-w-0 gap-3.5"
         disabled={running || !!pendingHash}
       >
         {mode === "payment" ? (
           <>
             {/* studio-field */}
-            <label className="grid content-start gap-[5px] text-[13px] text-[#e5dced]">
+            <label className="grid content-start gap-1.25 text-[13px] text-[#e5dced]">
               Operation
               <select
                 className={inputCls}
