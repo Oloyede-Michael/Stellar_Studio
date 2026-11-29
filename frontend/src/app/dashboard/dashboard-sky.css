@@ -1,7 +1,18 @@
 .studio-glass {
   background: linear-gradient(145deg, #21172d4d, #0e0a152e);
+  -webkit-backdrop-filter: blur(5px) saturate(145%);
   backdrop-filter: blur(5px) saturate(145%);
   box-shadow: inset 0 1px 0 #fff2;
+}
+
+.studio-glass :where(input:not([type="checkbox"], [type="radio"]), textarea, select, pre) {
+  background-color: #100a1b59;
+  border-color: #b990ed38;
+}
+
+.studio-glass select option {
+  background-color: #191221;
+  color: #f1edf7;
 }
 
 .dashboard-sky {

@@ -18,24 +18,30 @@
   border-color: #613346;
 }
 
-/* Tab buttons – active state */
+/* Glass highlights for current and hovered workspace views. */
+.studio-tabs button:hover {
+  background-color: #b58bdf1a;
+  color: #f1e7ff;
+}
+
 .studio-tabs button[aria-pressed="true"] {
-  background: #2b203d;
+  background: linear-gradient(135deg, #d5adff40, #a069d526);
+  box-shadow: inset 0 0 0 1px #d5adff36;
   color: #eadbff;
 }
 
 /* Project list button – active / hover */
 .studio-project[aria-current],
 .studio-project:hover:not(:disabled) {
-  background: #1b1429;
-  border-color: #342746;
+  background: linear-gradient(135deg, #d5adff2b, #a069d515);
+  border-color: #b990ed35;
 }
 
 /* Tools-menu: hover & active-link highlight */
 .studio-tools-menu a:hover,
 .studio-tools-menu summary:hover,
 .studio-tools-menu a[aria-current] {
-  background: #261936;
+  background: linear-gradient(135deg, #d5adff2b, #a069d515);
   color: #f1e7ff;
 }
 
@@ -52,7 +58,7 @@
 /* Tool card link hover */
 .studio-tool-card a:hover {
   color: #ffffff;
-  background: #1f152b;
+  background: #b58bdf1a;
   border-radius: 6px;
 }
 

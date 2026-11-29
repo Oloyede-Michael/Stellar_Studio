@@ -46,7 +46,7 @@ function ToolView({
           {groups.map(({ label, icon: Icon, ids }) => (
             /* studio-tool-card */
             <section
-              className="grid gap-0.5 p-4.5 border border-[#302739] rounded-xl bg-[#110e17] content-start"
+              className="studio-glass studio-tool-card grid gap-0.5 p-4.5 border border-[#b990ed]/20 rounded-xl content-start"
               key={label}
             >
               {/* studio-tool-card h2 */}
@@ -100,7 +100,7 @@ function ToolView({
     case "deploy":
       return (
         /* studio-tool-form */
-        <div className="grid gap-3.5 p-4.5 border border-[#302739] rounded-xl bg-[#110e17] max-w-218.75">
+        <div className="studio-glass grid gap-3.5 p-4.5 border border-[#b990ed]/20 rounded-xl max-w-218.75">
           {/* studio-tool-note */}
           <p className="text-[#bcadc8] text-[13px] leading-[1.55]">
             Choose a project, run Build &amp; test, then open Deployment options
