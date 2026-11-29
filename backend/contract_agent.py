@@ -15,6 +15,7 @@ RETRYABLE_MODEL_STATUS = {408, 429, 500, 502, 503, 504}
 MODEL_REQUEST_DEADLINE = 360
 MAX_AGENT_TURNS = 18
 MAX_EMPTY_TURNS = 3
+MODEL_OUTPUT_TOKENS = 4096
 
 if TYPE_CHECKING:
     from contract_runtime import BuildResult, ContractRuntime
@@ -34,6 +35,11 @@ TOOL_DEFINITIONS = (
     ("replace_source", "Replace a contract or frontend source file in this project.", {
         "path": FILE_PARAMETER,
         "source": {"type": "string", "description": "Complete contents of the file."},
+    }),
+    ("edit_source", "Make a small change without rewriting an entire file.", {
+        "path": FILE_PARAMETER,
+        "old": {"type": "string", "description": "Exact text that occurs once in the file."},
+        "new": {"type": "string", "description": "Replacement text, or empty text to remove it."},
     }),
     ("use_project_template", "Copy a verified template into an untouched Digest registry starter.", {
         "template_id": {
@@ -63,7 +69,8 @@ TOOLS = [
 SYSTEM_PROMPT = (
     "You are Stella Studio's contract builder. Implement the user's request as a "
     "Soroban Rust SDK 30 contract. Read the existing code and edit src/lib.rs and src/test.rs "
-    "where the request requires contract changes. Use replace_source to write changes. "
+    "where the request requires contract changes. Use edit_source for small changes and "
+    "replace_source for new or substantially rewritten files. "
     "For an untouched starter and a request already covered by a verified template, call "
     "use_project_template first. If it covers the full request, build and test it as provided. "
     "Write one complete file per tool call so long edits fit in the response. "
@@ -76,11 +83,10 @@ SYSTEM_PROMPT = (
     "For app behavior beyond this contract runner, describe the separate integration "
     "and be precise about what was implemented and tested. "
     "Add tests for the requested behavior and any contract authorization rules. "
-    "Use the pinned dependencies already in the workspace. Run build_and_test after "
-    "editing and use the actual compiler and test results to fix errors. "
+    "Use the pinned dependencies already in the workspace. After all requested changes "
+    "are saved, call build_and_test. A passing build completes the job. "
     "When a build fails, inspect its diagnostics and correct the source before retrying. "
-    "Save the requested changes before writing the final summary. Summarize what you built "
-    "and what the tests verified. Deployment is a separate "
+    "Apply your changes through tools. Deployment is a separate "
     "user action. You have no wallet or deployment tool."
 )
 
@@ -93,7 +99,7 @@ class ModelEndpoint:
 
     @classmethod
     def from_environment(cls) -> "ModelEndpoint":
-        base_url = os.environ.get("STELLA_MODEL_BASE_URL", "").strip()
+        base_url = cls.configured_url()
         if not base_url:
             raise ValueError("Set STELLA_MODEL_BASE_URL to the Modal vLLM endpoint, including /v1.")
         return cls(
@@ -102,14 +108,25 @@ class ModelEndpoint:
             key=os.environ.get("STELLA_MODEL_API_KEY"),
         )
 
-    def next_message(self, messages: list[dict], tool_choice: str | dict) -> dict:
+    @staticmethod
+    def configured_url() -> str:
+        return (
+            os.environ.get("STELLA_MODEL_URL_OVERRIDE", "").strip()
+            or os.environ.get("STELLA_MODEL_BASE_URL", "").strip()
+        )
+
+    def next_message(self, messages: list[dict], tool_choice: str | dict, *,
+                     max_tokens: int = MODEL_OUTPUT_TOKENS) -> dict:
         body = {
             "model": self.model,
             "messages": messages,
             "tools": TOOLS,
             "tool_choice": tool_choice,
-            "max_tokens": 8192,
+            "max_tokens": max_tokens,
+            "temperature": 0.2,
         }
+        if "qwen" in self.model.lower():
+            body["chat_template_kwargs"] = {"enable_thinking": False}
         headers = {"Content-Type": "application/json"}
         if self.key:
             headers["Authorization"] = f"Bearer {self.key}"
@@ -124,7 +141,8 @@ class ModelEndpoint:
         while True:
             try:
                 with urlopen(request, timeout=min(180, max(1, deadline - monotonic()))) as response:
-                    return json.load(response)["choices"][0]["message"]
+                    choice = json.load(response)["choices"][0]
+                    return {**choice["message"], "finish_reason": choice.get("finish_reason")}
             except HTTPError as error:
                 if error.code not in RETRYABLE_MODEL_STATUS:
                     raise RuntimeError(f"Model request failed with HTTP {error.code}.") from error
@@ -153,29 +171,33 @@ class AgentBuildError(RuntimeError):
 
 
 def build_output(build: "BuildResult") -> dict:
-    return {
-        "build_exit_code": build.build.exit_code,
-        "build_log": build.build.log[-12000:],
-        "test_exit_code": build.tests.exit_code if build.tests else None,
-        "test_log": build.tests.log[-12000:] if build.tests else "",
-        "frontend_log": build.frontend.log[-12000:] if build.frontend else "",
-        "wasm_sha256": build.wasm_sha256,
-    }
-
-
-def verify_sources(runtime: "ContractRuntime", sources: dict[str, str]) -> "BuildResult":
-    for path, contents in sources.items():
-        runtime.replace_source(path, contents)
-    return runtime.build_and_test()
+    for name, stage in (("contract build", build.build), ("preview", build.frontend), ("tests", build.tests)):
+        if stage and stage.exit_code:
+            return {"failed_stage": name, "exit_code": stage.exit_code, "log": stage.log[-6500:]}
+    return {"wasm_sha256": build.wasm_sha256}
 
 
 def build_contract(
     prompt: str, runtime: "ContractRuntime", endpoint: ModelEndpoint,
 ) -> AgentResult:
-    if not prompt.strip():
+    prompt = prompt.strip()
+    if not prompt:
         raise ValueError("Describe the contract to build.")
     initial = {path: runtime.read_source(path) for path in SOURCE_PATHS}
+    for template in TEMPLATES:
+        if prompt == template["prompt"] and initial == read_template(template["id"]):
+            build = runtime.build_and_test()
+            if build.wasm is None:
+                raise AgentBuildError("The template failed workspace verification.", initial, build)
+            return AgentResult(f"Built and tested the {template['name']} template.", build, initial)
+
     untouched_starter = initial == read_template("starter")
+    contract = initial["src/lib.rs"]
+    project_context = (
+        f"\n\nCurrent src/lib.rs:\n{contract}"
+        if len(contract) <= 6000
+        else "\n\nUse read_source to load the existing src/lib.rs before editing it."
+    )
     messages = [
         {
             "role": "system",
@@ -185,22 +207,25 @@ def build_contract(
             ) + "\n\nStellar contract reference\n\n"
             + read_stellar_docs("soroban-contracts"),
         },
-        {"role": "user", "content": prompt},
+        {"role": "user", "content": prompt + project_context},
     ]
     sources = initial.copy()
     build = last_build = None
     empty_turns = 0
+    max_tokens = MODEL_OUTPUT_TOKENS
+    issue = ""
+    summary = "Studio built and tested the updated project."
     for _ in range(MAX_AGENT_TURNS):
-        choice: str | dict = "auto" if build and build.wasm else "required"
+        choice: str | dict = "required"
         can_use_template = untouched_starter and sources == initial
         if empty_turns and (not can_use_template or empty_turns > 1):
             choice = {"type": "function", "function": {"name": "replace_source"}}
         try:
-            message = endpoint.next_message(messages, choice)
+            message = endpoint.next_message(messages, choice, max_tokens=max_tokens)
         except RuntimeError as error:
-            if build and build.wasm:
-                return AgentResult("Studio built and tested the updated project.", build, sources)
             raise AgentBuildError(str(error), sources, last_build) from error
+        truncated = message.get("finish_reason") == "length"
+        max_tokens = 8192 if truncated else MODEL_OUTPUT_TOKENS
         calls = [
             call for call in message.get("tool_calls") or []
             if isinstance(call, dict) and isinstance(call.get("id"), str)
@@ -208,30 +233,31 @@ def build_contract(
             and isinstance(call["function"].get("name"), str)
         ]
         if not calls:
-            if build and build.wasm:
-                return AgentResult(message.get("content") or "Contract built and tested.", build, sources)
             if sources != initial and build is None:
-                build = last_build = verify_sources(runtime, sources)
+                build = last_build = runtime.build_and_test()
                 if build.wasm:
-                    return AgentResult("Studio built and tested the updated project.", build, sources)
+                    return AgentResult(summary, build, sources)
+            issue = ("The model reached its output limit before returning a file edit." if truncated else
+                     "The model returned no usable file-editing tool call.")
             empty_turns += 1
             if empty_turns >= MAX_EMPTY_TURNS:
                 break
-            if message.get("content"):
-                messages.append({"role": "assistant", "content": message["content"]})
             detail = (
                 "Studio ran the workspace checks. Fix these diagnostics with replace_source, then call "
                 "build_and_test:\n" + json.dumps(build_output(build))
                 if build else
                 "Studio still needs saved source changes for this request. "
                 + ("Use use_project_template if a template covers the request. " if can_use_template else "")
-                + "Use read_source if needed, then call replace_source with complete file contents before you summarize."
+                + "Use edit_source for a small change, or replace_source with one complete file."
             )
+            if truncated:
+                detail = "The last response was truncated. Return one small tool call at a time. " + detail
             messages.append({"role": "user", "content": detail})
             continue
 
         empty_turns = 0
-        messages.append({"role": "assistant", "content": message.get("content"), "tool_calls": calls})
+        issue = ""
+        messages.append({"role": "assistant", "content": None, "tool_calls": calls})
         for call in calls:
             function = call["function"]
             name = function["name"]
@@ -242,8 +268,15 @@ def build_contract(
                     output = {"topic": topic, "reference": read_stellar_docs(topic)}
                 elif name == "read_source":
                     output = {"source": sources[arguments["path"]]}
-                elif name == "replace_source":
-                    path, contents = arguments["path"], arguments["source"]
+                elif name in ("replace_source", "edit_source"):
+                    path = arguments["path"]
+                    if name == "edit_source":
+                        old, new = arguments["old"], arguments["new"]
+                        if not isinstance(old, str) or not old or sources[path].count(old) != 1:
+                            raise ValueError("Choose exact existing text that appears once in this file.")
+                        contents = sources[path].replace(old, new, 1)
+                    else:
+                        contents = arguments["source"]
                     if sources[path] != contents:
                         runtime.replace_source(path, contents)
                         sources[path] = contents
@@ -255,7 +288,10 @@ def build_contract(
                         raise ValueError("This project already has source to preserve. Edit it with replace_source.")
                     if template_id not in AGENT_TEMPLATES:
                         raise ValueError("Choose an available agent template.")
-                    sources = read_template(template_id)
+                    for path, contents in read_template(template_id).items():
+                        if sources[path] != contents:
+                            runtime.replace_source(path, contents)
+                            sources[path] = contents
                     build = None
                     output = {"template": template_id, "files": list(sources)}
                 elif name == "build_and_test":
@@ -263,7 +299,7 @@ def build_contract(
                         output = {"error": "Apply the requested source changes with replace_source before testing."}
                     else:
                         if build is None:
-                            build = last_build = verify_sources(runtime, sources)
+                            build = last_build = runtime.build_and_test()
                         output = build_output(build)
                 else:
                     output = {"error": "Unknown contract tool."}
@@ -274,14 +310,16 @@ def build_contract(
                 "tool_call_id": call["id"],
                 "content": json.dumps(output),
             })
+        if build and build.wasm:
+            return AgentResult(summary, build, sources)
 
     if sources != initial and build is None:
-        build = last_build = verify_sources(runtime, sources)
+        build = last_build = runtime.build_and_test()
     if build and build.wasm:
-        return AgentResult("Contract built and tested.", build, sources)
+        return AgentResult(summary, build, sources)
     message = (
         "The latest draft was saved. Fix the build log errors or describe the next change to the agent."
         if sources != initial else
-        "The model did not save any source changes. Describe the files or behavior to add and try again."
+        (issue or "The model did not complete a valid file edit within its turn limit.")
     )
     raise AgentBuildError(message, sources, last_build)

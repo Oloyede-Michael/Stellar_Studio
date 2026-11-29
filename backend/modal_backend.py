@@ -16,13 +16,15 @@ STORE = Path("/studio-data")
 app = modal.App(APP_NAME)
 projects = modal.Volume.from_name("stella-studio-projects", create_if_missing=True)
 model_secret_name = os.environ.get("STELLA_MODEL_SECRET", "").strip()
+model_url_override = os.environ.get("STELLA_MODEL_URL_OVERRIDE", "").strip()
 model_secrets = [modal.Secret.from_name(model_secret_name)] if model_secret_name else []
 
 
 def with_workspace_sources(base):
     return (
         # Modal imports this module again inside its containers. Keep the Secret selection identical.
-        base.env({"STELLA_MODEL_SECRET": model_secret_name})
+        base.env({"STELLA_MODEL_SECRET": model_secret_name,
+                  "STELLA_MODEL_URL_OVERRIDE": model_url_override})
         .add_local_python_source("contract_runtime", "contract_agent", "stellar_reference", "studio_server")
         .add_local_dir(STARTER, "/root/contracts/starter",
                        ignore=["target/**", "**/__pycache__/**", ".env*"])

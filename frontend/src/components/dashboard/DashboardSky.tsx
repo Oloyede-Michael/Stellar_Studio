@@ -30,12 +30,12 @@ export function DashboardSky() {
       const position = moon.getBoundingClientRect();
       const sidebar = target.closest("aside")?.getBoundingClientRect();
       const radius = position.width / 2;
-      // Keep the moon on the workspace side of the sidebar, including when it stacks.
+      // Let the moon overlap the glass while keeping most of it in the workspace.
       let anchorX = bounds.left + bounds.width / 2;
       let anchorY = bounds.top + bounds.height / 2;
       if (sidebar) {
-        if (sidebar.width < width / 2) anchorX = sidebar.right + radius;
-        else anchorY = Math.max(anchorY, sidebar.bottom + radius / 2);
+        if (sidebar.width < width / 2) anchorX = sidebar.right + radius / 2;
+        else anchorY = Math.max(anchorY, sidebar.bottom + radius / 3);
       }
       const x = Math.max(radius, Math.min(width - radius, anchorX));
       const y = Math.max(110, Math.min(height - 65, anchorY));

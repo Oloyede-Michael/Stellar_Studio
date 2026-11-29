@@ -53,13 +53,13 @@ Set `STELLA_MODEL_API_KEY` in the invoking process if the endpoint expects beare
 
 ### Deploy the hosted model
 
-Studio uses Qwen3.8-27B through a private Modal Dedicated Endpoint. Create the endpoint once in the same environment as the workspace API.
+The private Modal web endpoint serves Qwen3.8-27B-FP8 on one RTX PRO 6000. It caches model weights and compiled kernels in Modal Volumes and scales to zero after five idle minutes. Studio requests tool calls with Qwen thinking disabled. An unchanged template and its original prompt go directly to the sandbox build and tests.
 
 ```powershell
-python -m modal endpoint create --env main --name stella-studio-qwen --model Qwen/Qwen3.8-27B --routing-region us-east --min-containers 0 --max-containers 1 --scaledown-window 240
+python -m modal deploy --env main modal_model.py
 ```
 
-Once provisioning finishes, run `python -m modal endpoint info stella-studio-qwen --env main` for the service URL. Create a Modal Secret called `stella-studio-model` in that environment with these values. [Dedicated Endpoints](https://modal.com/docs/guide/endpoints) · [Proxy tokens](https://modal.com/docs/guide/webhook-proxy-auth)
+Use the service URL printed by the deployment. Create a Modal Secret called `stella-studio-model` in that environment with these values. [RTX PRO 6000 on Modal](https://modal.com/docs/guide/gpu) · [Proxy tokens](https://modal.com/docs/guide/webhook-proxy-auth)
 
 | Secret key | Value |
 | --- | --- |
@@ -71,8 +71,11 @@ Deploy the workspace API from this directory with the secret attached. Include t
 
 ```powershell
 $env:STELLA_MODEL_SECRET = 'stella-studio-model'
+$env:STELLA_MODEL_URL_OVERRIDE = 'https://your-rtx-model-endpoint.modal.run/v1'
 python -m modal deploy --env main --strategy=recreate modal_backend.py
 ```
+
+`STELLA_MODEL_URL_OVERRIDE` lets an existing deployment reuse its model name and proxy token while replacing the URL stored in the secret. If the secret already points to the RTX endpoint, omit the override.
 
 The CLI exports the generated Rust project and Wasm under `build/generated` after a passing build. Use `--output` to give another run its own destination.
 
