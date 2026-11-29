@@ -351,7 +351,8 @@ def build_contract(
         try:
             if len(json.dumps(messages, ensure_ascii=False).encode("utf-8")) > HISTORY_LIMIT_BYTES:
                 messages = fresh_context()
-            think = len(messages) == 2 and (repeated_failure > 1 or stalled_turns >= 3)
+            think = (max_tokens == MODEL_OUTPUT_TOKENS and len(messages) == 2
+                     and (repeated_failure > 1 or stalled_turns >= 3))
             try:
                 token_budget = max(max_tokens, 6144) if think else max_tokens
                 message = endpoint.next_message(messages, "required", max_tokens=token_budget,
