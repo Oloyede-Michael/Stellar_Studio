@@ -1,3 +1,9 @@
+.studio-glass {
+  background: linear-gradient(145deg, #21172dbd, #0e0a15a8);
+  backdrop-filter: blur(16px) saturate(145%);
+  box-shadow: inset 0 1px 0 #fff1;
+}
+
 .dashboard-sky {
   position: fixed;
   inset: 0;
