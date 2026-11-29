@@ -26,20 +26,20 @@ import { Action, Field, Result, useToolTask } from "./ToolControls";
 
 /* ─── Shared class strings ──────────────────────────────────────────────── */
 const toolForm =
-  "grid gap-[14px] p-[18px] border border-[#302739] rounded-xl bg-[#110e17] max-w-[875px]";
+  "grid gap-3.5 p-4.5 border border-[#302739] rounded-xl bg-[#110e17] max-w-218.75";
 const toolNote = "text-[#bcadc8] text-[13px] leading-[1.55]";
-const actions = "flex flex-wrap gap-[7px]";
+const actions = "flex flex-wrap gap-1.75";
 const btn =
-  "min-h-[34px] inline-flex items-center justify-center gap-[7px] px-[11px] py-[6px] border border-[#3b3346] rounded-lg bg-[#191520] text-[13px] font-[550] cursor-pointer hover:border-[#a58acb] disabled:cursor-default disabled:opacity-55";
+  "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#3b3346] rounded-lg bg-[#191520] text-[13px] font-[550] cursor-pointer hover:border-[#a58acb] disabled:cursor-default disabled:opacity-55";
 const btnPrimary =
-  "min-h-[34px] inline-flex items-center justify-center gap-[7px] px-[11px] py-[6px] border border-[#dfccff] rounded-lg bg-[#dfccff] text-[#201334] text-[13px] font-[550] cursor-pointer disabled:cursor-default disabled:opacity-55";
+  "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#dfccff] rounded-lg bg-[#dfccff] text-[#201334] text-[13px] font-[550] cursor-pointer disabled:cursor-default disabled:opacity-55";
 const fieldGrid =
-  "grid [grid-template-columns:repeat(auto-fit,minmax(208px,1fr))] gap-[10px]";
+  "grid grid-cols-[repeat(auto-fit,minmax(208px,1fr))] gap-2.5";
 const inputCls =
-  "py-[8px] px-[9px] border border-[#3b3048] rounded-lg bg-[#0e0b14] text-[#f1edf7] text-[13px]";
+  "py-2 px-2.25 border border-[#3b3048] rounded-lg bg-[#0e0b14] text-[#f1edf7] text-[13px]";
 const alert =
-  "border border-[#633449] bg-[#211323] rounded-lg p-[10px] text-[#ffd1e1] text-[13px]";
-const savedList = "grid gap-[10px]";
+  "border border-[#633449] bg-[#211323] rounded-lg p-2.5 text-[#ffd1e1] text-[13px]";
+const savedList = "grid gap-2.5";
 
 export function XdrTool({ mode }: { mode: "decode" | "encode" | "diff" }) {
   const [type, setType] = useState<XdrType>("TransactionEnvelope");
@@ -71,7 +71,7 @@ export function XdrTool({ mode }: { mode: "decode" | "encode" | "diff" }) {
       }}
     >
       {/* studio-field */}
-      <label className="grid content-start gap-[5px] text-[13px] text-[#e5dced]">
+      <label className="grid content-start gap-1.25 text-[13px] text-[#e5dced]">
         XDR type
         <select
           className={inputCls}
@@ -138,7 +138,7 @@ export function RpcExplorer() {
         if (!running) void run(() => queryRpc(method, JSON.parse(params)));
       }}
     >
-      <label className="grid content-start gap-[5px] text-[13px] text-[#e5dced]">
+      <label className="grid content-start gap-1.25 text-[13px] text-[#e5dced]">
         RPC method
         <select
           className={inputCls}
@@ -202,7 +202,7 @@ export function HorizonExplorer() {
       }}
     >
       <div className={fieldGrid}>
-        <label className="grid content-start gap-[5px] text-[13px] text-[#e5dced]">
+        <label className="grid content-start gap-1.25 text-[13px] text-[#e5dced]">
           Horizon endpoint
           <select
             className={inputCls}
@@ -341,7 +341,7 @@ export function SavedReferences() {
           {items.map(({ kind, value }) => (
             <li
               key={value}
-              className="flex justify-between flex-wrap gap-[8px] border-b border-[#302739] py-[9px]"
+              className="flex justify-between flex-wrap gap-2 border-b border-[#302739] py-2.25"
             >
               <div>
                 <strong>{kind}</strong>
