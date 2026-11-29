@@ -16,6 +16,8 @@ import {
 import { StudioHeader } from "@/components/StudioHeader";
 import { StudioToolsMenu } from "@/components/StudioToolsMenu";
 import { ContractDeployment } from "@/components/ContractDeployment";
+import { Button } from "@/components/ui/button";
+import { Input, Textarea } from "@/components/ui/input";
 import {
   loadWorkspace,
   PREVIEW_HEADER,
@@ -200,14 +202,6 @@ export default function Dashboard() {
     });
   }
 
-  /* ─── Shared class strings (DRY) ──────────────────────────────────────── */
-  const btn =
-    "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#3b3346] rounded-lg bg-[#191520] text-[13px] font-[550] cursor-pointer hover:border-[#a58acb] disabled:cursor-default disabled:opacity-55";
-  const btnPrimary =
-    "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#dfccff] rounded-lg bg-[#dfccff] text-[#201334] text-[13px] font-[550] cursor-pointer disabled:cursor-default disabled:opacity-55";
-  const input =
-    "py-2 px-2.25 border border-[#3b3048] rounded-lg bg-[#0e0b14] text-[#f1edf7] text-[13px]";
-
   return (
     /* studio-shell */
     <div className="studio-shell min-h-screen bg-[#09080c] text-[#f1edf7]">
@@ -220,23 +214,25 @@ export default function Dashboard() {
           <div className="flex items-center justify-between gap-3">
             {/* studio-sidebar h2 */}
             <h2 className="text-[13px] font-[650]">Projects</h2>
-            {/* studio-icon (smaller variant of btn) */}
-            <button
-              className="min-h-7 inline-flex items-center justify-center gap-1.75 px-1.5 py-0.75 border border-[#3b3346] rounded-lg bg-[#191520] text-[13px] font-[550] cursor-pointer hover:border-[#a58acb] disabled:cursor-default disabled:opacity-55"
+            <Button
+              size="sm"
               aria-label="New project"
               disabled={working || building}
               onClick={() => setNewProject((open) => !open)}
             >
               <Plus size={17} />
-            </button>
+            </Button>
           </div>
           {newProject && (
             <form className="grid gap-2 py-2" onSubmit={create}>
-              <label className="text-xs text-neutral-300" htmlFor="project-name">
+              <label
+                className="text-xs text-neutral-300"
+                htmlFor="project-name"
+              >
                 Project name
               </label>
-              <input
-                className={`${input} w-full`}
+              <Input
+                className="w-full"
                 id="project-name"
                 required
                 maxLength={80}
@@ -244,9 +240,9 @@ export default function Dashboard() {
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
-              <button className={btnPrimary} disabled={working || building}>
+              <Button variant="primary" disabled={working || building}>
                 Create project
-              </button>
+              </Button>
             </form>
           )}
           <nav aria-label="Saved projects" className="grid gap-1 py-2">
@@ -346,8 +342,8 @@ export default function Dashboard() {
                     >
                       <Sparkles size={16} /> Build with AI
                     </label>
-                    <textarea
-                      className={`${input} w-full`}
+                    <Textarea
+                      className="w-full"
                       id="studio-prompt"
                       rows={4}
                       placeholder="Describe a contract and the interface you want…"
@@ -361,32 +357,30 @@ export default function Dashboard() {
                         Set up a model endpoint to build with AI.
                       </p>
                     )}
-                    <button
-                      className={btnPrimary}
+                    <Button
+                      variant="primary"
                       disabled={
                         working || building || !agentEnabled || !prompt.trim()
                       }
                     >
                       Generate and test
-                    </button>
+                    </Button>
                   </form>
 
                   {/* studio-actions */}
                   <div className="flex flex-wrap gap-1.75">
-                    <button
-                      className={btn}
+                    <Button
                       disabled={working || building || !changed}
                       onClick={() => update("save")}
                     >
                       Save changes
-                    </button>
-                    <button
-                      className={btn}
+                    </Button>
+                    <Button
                       disabled={working || building}
                       onClick={() => update("build")}
                     >
                       <Play size={14} /> Build &amp; test
-                    </button>
+                    </Button>
                   </div>
 
                   {project.summary && (
@@ -405,16 +399,20 @@ export default function Dashboard() {
                       >
                         {project.wasm_hash}
                       </p>
-                      <a className={btn} href={`/studio-api/projects/${project.id}/wasm`} download="contract.wasm">
-                        <Download size={14} /> Download
-                      </a>
-                      <button
-                        className={btn}
+                      <Button asChild>
+                        <a
+                          href={`/studio-api/projects/${project.id}/wasm`}
+                          download="contract.wasm"
+                        >
+                          <Download size={14} /> Download
+                        </a>
+                      </Button>
+                      <Button
                         aria-expanded={showDeploy}
                         onClick={() => setShowDeploy((open) => !open)}
                       >
                         Deployment options
-                      </button>
+                      </Button>
                     </div>
                   )}
                 </section>
@@ -450,13 +448,18 @@ export default function Dashboard() {
                           onChange={(event) => setFile(event.target.value)}
                         >
                           {Object.keys(source).map((path) => (
-                            <option key={path} className="bg-[#171220] text-[#eee5f9]">
+                            <option
+                              key={path}
+                              className="bg-[#171220] text-[#eee5f9]"
+                            >
                               {path}
                             </option>
                           ))}
                         </select>
                         {changed && (
-                          <span className="text-xs text-amber-300">Unsaved</span>
+                          <span className="text-xs text-amber-300">
+                            Unsaved
+                          </span>
                         )}
                       </div>
                       {/* studio-editor */}
@@ -509,10 +512,12 @@ export default function Dashboard() {
                       /* studio-empty (reused) */
                       <div className="grid min-h-67.5 place-content-center justify-items-center gap-2.25 p-6 text-center">
                         <Box size={26} className="text-[#b49add]" />
-                        <h2 className="text-[13px] font-[650]">Application preview</h2>
+                        <h2 className="text-[13px] font-[650]">
+                          Application preview
+                        </h2>
                         <p className="text-[13px] text-[#b7aebf]">
-                          Run a build to preview the project&apos;s HTML, CSS and
-                          JavaScript here.
+                          Run a build to preview the project&apos;s HTML, CSS
+                          and JavaScript here.
                         </p>
                       </div>
                     ))}
