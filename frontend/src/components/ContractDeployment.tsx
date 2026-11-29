@@ -12,6 +12,8 @@ import {
 } from "@stellar/stellar-sdk";
 import { useWallet } from "@/context/WalletContext";
 import { testnetRpc } from "@/services/stellarTools";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/input";
 
 type Kind = "upload" | "create";
 type Review = { kind: Kind; transaction: Transaction; account: string };
@@ -22,7 +24,12 @@ type Progress = {
   constructorValues: string;
   receipt: { hash: string; contractId: string } | null;
 };
-const initial: Progress = { uploaded: false, pending: null, constructorValues: "{}", receipt: null };
+const initial: Progress = {
+  uploaded: false,
+  pending: null,
+  constructorValues: "{}",
+  receipt: null,
+};
 
 function savedProgress(key: string): Progress {
   try {
@@ -32,14 +39,6 @@ function savedProgress(key: string): Progress {
     return initial;
   }
 }
-
-/* ─── Shared class strings ──────────────────────────────────────────────── */
-const btn =
-  "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#3b3346] rounded-lg bg-[#191520] text-[13px] font-[550] cursor-pointer hover:border-[#a58acb] disabled:cursor-default disabled:opacity-55";
-const btnPrimary =
-  "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#dfccff] rounded-lg bg-[#dfccff] text-[#201334] text-[13px] font-[550] cursor-pointer disabled:cursor-default disabled:opacity-55";
-const input =
-  "py-2 px-2.25 border border-[#3b3048] rounded-lg bg-[#0e0b14] text-[#f1edf7] text-[13px]";
 
 export function ContractDeployment({
   projectId,
@@ -72,13 +71,15 @@ export function ContractDeployment({
   async function verifiedArtifact() {
     if (wasm) return wasm;
     const response = await fetch(`/studio-api/projects/${projectId}/wasm`);
-    if (!response.ok) throw new Error("Build and test the current project first.");
+    if (!response.ok)
+      throw new Error("Build and test the current project first.");
     const bytes = new Uint8Array(await response.arrayBuffer());
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
     const hex = Array.from(digest, (part) =>
       part.toString(16).padStart(2, "0"),
     ).join("");
-    if (hex !== artifactHash) throw new Error("This artifact changed. Refresh the project.");
+    if (hex !== artifactHash)
+      throw new Error("This artifact changed. Refresh the project.");
     setWasm(bytes);
     return bytes;
   }
@@ -119,9 +120,8 @@ export function ContractDeployment({
           throw new Error("Enter a JSON object for constructor arguments.");
         operation = Operation.createCustomContract({
           address: new Address(walletAddress),
-          wasmHash: Uint8Array.from(
-            artifactHash.match(/.{2}/g) ?? [],
-            (part) => Number.parseInt(part, 16),
+          wasmHash: Uint8Array.from(artifactHash.match(/.{2}/g) ?? [], (part) =>
+            Number.parseInt(part, 16),
           ),
           constructorArgs: hasConstructor
             ? spec.funcArgsToScVals("__constructor", args)
@@ -140,7 +140,9 @@ export function ContractDeployment({
       setReview({ kind, transaction, account: walletAddress });
     } catch (failure) {
       setError(
-        failure instanceof Error ? failure.message : "Testnet preparation failed.",
+        failure instanceof Error
+          ? failure.message
+          : "Testnet preparation failed.",
       );
     } finally {
       setBusy(false);
@@ -224,7 +226,9 @@ export function ContractDeployment({
       await confirm(pending);
     } catch (failure) {
       setError(
-        failure instanceof Error ? failure.message : "Confirmation is unavailable.",
+        failure instanceof Error
+          ? failure.message
+          : "Confirmation is unavailable.",
       );
     } finally {
       setBusy(false);
@@ -257,9 +261,9 @@ export function ContractDeployment({
           <p className="break-all text-xs text-neutral-400">
             Transaction {pending.hash}
           </p>
-          <button className={btn} disabled={busy} onClick={checkPending}>
+          <Button disabled={busy} onClick={checkPending}>
             Check confirmation
-          </button>
+          </Button>
         </div>
       ) : review ? (
         <div className="space-y-3">
@@ -275,16 +279,16 @@ export function ContractDeployment({
             </pre>
           )}
           <div className="flex flex-wrap gap-2">
-            <button
-              className={btnPrimary}
+            <Button
+              variant="primary"
               disabled={busy || !onTestnet || review.account !== walletAddress}
               onClick={sign}
             >
               Approve in wallet
-            </button>
-            <button className={btn} disabled={busy} onClick={() => setReview(null)}>
+            </Button>
+            <Button disabled={busy} onClick={() => setReview(null)}>
               Cancel
-            </button>
+            </Button>
           </div>
         </div>
       ) : uploaded ? (
@@ -292,8 +296,8 @@ export function ContractDeployment({
           <label className="block" htmlFor="constructor">
             Constructor arguments
           </label>
-          <textarea
-            className={`${input} w-full font-mono`}
+          <Textarea
+            className="w-full font-mono"
             id="constructor"
             rows={3}
             value={constructorValues}
@@ -301,24 +305,25 @@ export function ContractDeployment({
               updateProgress({ constructorValues: event.target.value })
             }
           />
-          <button
-            className={btn}
+          <Button
             disabled={busy || !onTestnet}
             onClick={() => prepare("create")}
           >
             Simulate instance creation
-          </button>
+          </Button>
         </div>
       ) : (
         <div className="space-y-3">
-          <p>Review the upload and instance transactions. Your wallet approves each one.</p>
-          <button
-            className={btn}
+          <p>
+            Review the upload and instance transactions. Your wallet approves
+            each one.
+          </p>
+          <Button
             disabled={busy || !walletAddress || !onTestnet}
             onClick={() => prepare("upload")}
           >
             {busy ? "Simulating…" : "Simulate Wasm upload"}
-          </button>
+          </Button>
         </div>
       )}
 
