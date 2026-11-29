@@ -28,10 +28,11 @@ HISTORY_LIMIT_BYTES = 45_000
 SOURCE_PAGE_CHARS = 8_000
 APP_REQUEST = re.compile(r"\b(?:build|create|generate|implement)\s+[^.\n]{0,80}"
                          r"\b(?:dapp|web app(?:lication)?)\b", re.IGNORECASE)
-PREVIEW_REQUEST = re.compile(r"\b(?:build|create|add|generate|implement)\s+[^.\n]{0,80}"
-                             r"\b(?:browser preview|web interface)\b", re.IGNORECASE)
+PREVIEW_REQUEST = re.compile(r"\b(?:build|create|add|generate|implement|give|show|include)\s+[^.\n]{0,80}"
+                             r"\b(?:preview|web interface)\b", re.IGNORECASE)
 RUST_LOCATION = re.compile(r"\b(src/(?:lib|test)\.rs):(\d+):\d+")
 RUST_ERROR = re.compile(r"(?m)^error(?:\[\w+\])?: .+$")
+TEST_FAILURE = re.compile(r"(?m)^---- .+ (?:stdout|stderr) ----$")
 AUTH_LIFETIME_HINT = (
     "MockAuth and MockAuthInvoke borrow the addresses, invocation and sub-invocations. "
     "Do not return an auth tree that borrows locals or annotate it as 'static. "
@@ -44,6 +45,8 @@ if TYPE_CHECKING:
 
 
 FILE_PARAMETER = {"type": "string", "enum": list(SOURCE_PATHS)}
+RUST_EXAMPLES = ("src/lib.rs", "src/test.rs")
+SOURCE_OFFSET = {"type": "integer", "minimum": 0, "description": "Character offset, defaults to zero."}
 AGENT_TEMPLATES = {item["id"]: item["description"] for item in TEMPLATES if item["id"] != "starter"}
 TOOL_DEFINITIONS = (
     ("read_stellar_docs", "Read Studio's reviewed Stellar reference for a specific topic.", {
@@ -53,9 +56,16 @@ TOOL_DEFINITIONS = (
             "description": ". ".join(f"{topic}: {scope}" for topic, scope in DOC_TOPICS.items()),
         },
     }),
+    ("read_verified_example", "Read working SDK 30 Rust from a verified template without changing the project.", {
+        "template_id": {"type": "string", "enum": [item["id"] for item in TEMPLATES],
+                        "description": "Starter covers owner authorization, counter covers per-account state, and "
+                                       "loan-requests covers role checks and nested token transfers."},
+        "path": {"type": "string", "enum": list(RUST_EXAMPLES)},
+        "offset": SOURCE_OFFSET,
+    }),
     ("read_source", "Read a source file page. Use next_offset to read any remaining text.", {
         "path": FILE_PARAMETER,
-        "offset": {"type": "integer", "minimum": 0, "description": "Character offset, defaults to zero."},
+        "offset": SOURCE_OFFSET,
     }),
     ("replace_source", "Replace a contract or frontend source file in this project.", {
         "path": FILE_PARAMETER,
@@ -96,8 +106,12 @@ SYSTEM_PROMPT = (
     "Soroban Rust SDK 30 contract. Read the existing code and edit src/lib.rs and src/test.rs "
     "where the request requires contract changes. Use edit_source for small changes and "
     "replace_source for new or substantially rewritten files. "
+    "Translate plain-language requests into state, actors, and permissions. Use ordinary product language "
+    "in the preview. Choose sensible defaults for Stellar details the user did not specify. "
     "For an untouched starter and a request already covered by a verified template, call "
     "use_project_template first. If it covers the full request, build and test it as provided. "
+    "Use read_verified_example to check SDK method signatures, authorization mocks, and storage patterns "
+    "when adapting a template to a new request. "
     "Write one complete file per tool call so long edits fit in the response. "
     "Build a matching interactive preview using preview/index.html (an HTML fragment), "
     "preview/style.css and preview/app.js. Use native browser APIs and local files. "
@@ -113,6 +127,9 @@ SYSTEM_PROMPT = (
     "Fix acceptance failures in the project source. Complete the contract, requested behavior tests and any "
     "requested preview before reporting completion. Preview interactions model the contract locally. "
     "For a request to repair failing tests, run build_and_test first to reproduce the diagnostics. "
+    "If Wasm compiles and a test fails, first determine whether the fixture, client call, or assertion is wrong. "
+    "Edit the contract only when the failure shows its behavior violates the request. "
+    "Keep authorization and state-transition checks meaningful while repairing tests. "
     "When a build fails, inspect its diagnostics and correct the source before retrying. "
     "Apply your changes through tools. Deployment is a separate "
     "user action. You have no wallet or deployment tool."
@@ -219,6 +236,11 @@ class AgentBuildError(RuntimeError):
 def compact_diagnostics(log: str) -> str:
     if len(log) <= 6500:
         return log
+    test_failures = list(TEST_FAILURE.finditer(log))
+    if test_failures:
+        excerpts = [log[failure.start():failure.start() + 900].split("\n---- ", 1)[0].rstrip()
+                    for failure in test_failures[:5]]
+        return "\n\n".join([*excerpts, log[-1500:]])
     errors = list(RUST_ERROR.finditer(log))
     if not errors:
         return log[-6500:]
@@ -258,6 +280,25 @@ def repair_context(diagnostics: dict, sources: dict[str, str]) -> str:
             excerpts.append("Nested transfer from Studio's verified Loan requests tests:\n" + transfer[0])
     if "E0599" in log and "`mint`" in log:
         excerpts.append("Mint test balances with StellarAssetClient. Use TokenClient for transfers and balances.")
+    if "Err(Err(Abort))" in log and "Err(Ok(" in log:
+        excerpts.append(
+            "A generated try_* client reports a host-level invocation failure as Err(Err(InvokeError::Abort)) "
+            "and a decoded contract error as Err(Ok(YourError::Variant)). Read the failed test and trace "
+            "the signer, method arguments, and require_auth call before changing either file. For a wrong signer, "
+            "mock only the attacker's authorization, assert the invocation is rejected, and verify the original "
+            "owner's record and counters are unchanged. Test the expected typed domain error separately with "
+            "the correct signer and a valid auth fixture. Keep a successful authorized call as a control. "
+            "Never remove a require_auth guard or use mock_all_auths to make a wrong-signer test pass."
+        )
+        excerpts.append("Read the verified starter's src/test.rs for a wrong-signer example.")
+    if diagnostics.get("failed_stage") == "contract test":
+        if "`with_mut`" in log or "`set_timestamp`" in log:
+            excerpts.append("Import soroban_sdk::testutils::Ledger for test ledger methods. "
+                            "Prefer env.ledger().set_timestamp(value) for deadline tests.")
+        if re.search(r"`(?:address|unwrap)`", log) or "expected `&" in log:
+            excerpts.append("SDK 30 generated clients take borrowed arguments and have an address field. "
+                            "Use &client.address for MockAuthInvoke, pass &amount and &deadline, and omit .unwrap() "
+                            "when a normal client call already returns a value or (). Use try_* for expected failure.")
     if re.search(r"`(?:contract_id|get_contract_id)`", log) and "E0599" in log:
         excerpts.append("Use env.current_contract_address() for the currently executing contract's Address.")
     if "format argument must be a string literal" in log and "panic!" in log:
@@ -438,8 +479,15 @@ def build_contract(
                     topic = arguments["topic"]
                     output = {"topic": topic, "reference": read_stellar_docs(topic)}
                     announce(f"Reviewing Stellar guidance on {topic.replace('-', ' ')}")
-                elif name == "read_source":
-                    source = sources[arguments["path"]]
+                elif name in ("read_source", "read_verified_example"):
+                    path = arguments["path"]
+                    if name == "read_verified_example":
+                        if path not in RUST_EXAMPLES:
+                            raise ValueError("Choose the contract or test source from a verified template.")
+                        source = read_template(arguments["template_id"])[path]
+                        announce("Reviewing a verified Soroban example")
+                    else:
+                        source = sources[path]
                     offset = arguments.get("offset", 0)
                     if type(offset) is not int or not 0 <= offset <= len(source):
                         raise ValueError("Choose a valid source offset.")
