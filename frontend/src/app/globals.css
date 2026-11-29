@@ -1,5 +1,91 @@
 @import "tailwindcss";
 
+/* ─── Studio workspace component classes ─────────────────────────────────── */
+
+/* Focus ring for the entire shell */
+.studio-shell *:focus-visible {
+  outline: 2px solid #bea1f0;
+  outline-offset: 2px;
+}
+
+/* Status badge colour variants */
+.studio-status[data-state="passed"] {
+  color: #a9ebce;
+  border-color: #295741;
+}
+.studio-status[data-state="failed"] {
+  color: #ffabc0;
+  border-color: #613346;
+}
+
+/* Tab buttons – active state */
+.studio-tabs button[aria-pressed="true"] {
+  background: #2b203d;
+  color: #eadbff;
+}
+
+/* Project list button – active / hover */
+.studio-project[aria-current],
+.studio-project:hover:not(:disabled) {
+  background: #1b1429;
+  border-color: #342746;
+}
+
+/* Tools-menu: hover & active-link highlight */
+.studio-tools-menu a:hover,
+.studio-tools-menu summary:hover,
+.studio-tools-menu a[aria-current] {
+  background: #261936;
+  color: #f1e7ff;
+}
+
+/* Chevron rotates when <details> is open */
+.studio-tools-menu details[open] .studio-menu-chevron {
+  transform: rotate(180deg);
+}
+
+/* Hide native details marker in Webkit */
+.studio-tools-menu summary::-webkit-details-marker {
+  display: none;
+}
+
+/* Tool card link hover */
+.studio-tool-card a:hover {
+  color: #ffffff;
+  background: #1f152b;
+  border-radius: 6px;
+}
+
+/* Grid responsive breakpoints */
+@media (max-width: 900px) {
+  .studio-grid {
+    grid-template-columns: 174px minmax(0, 1fr);
+  }
+  .studio-content {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .studio-topbar {
+    gap: 7px;
+  }
+  .studio-network {
+    padding: 6px;
+  }
+  .studio-grid {
+    grid-template-columns: 1fr;
+  }
+  .studio-sidebar {
+    border-right: 0;
+    border-bottom: 1px solid #292431;
+  }
+  .studio-editor,
+  .studio-logs {
+    min-height: 340px;
+  }
+}
+
 :root {
   --background: #000000;
   --foreground: #ededed;
