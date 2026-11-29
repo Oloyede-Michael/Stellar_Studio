@@ -23,6 +23,8 @@ The first run builds the image with Rust 1.91.1, the `wasm32v1-none` target, Ste
 
 Choose a template in **New project** and select **Build & test**. Each project receives its own copy of the template source. The browser previews are local simulations you can try before deploying to Testnet.
 
+On an untouched Digest registry starter, **Generate and test** can apply a verified template when it matches the prompt. The agent runs the build and tests on the resulting project.
+
 | Template | Contract behavior |
 | --- | --- |
 | Digest registry | Only the owner can store a digest. |
