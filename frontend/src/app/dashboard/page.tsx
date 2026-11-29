@@ -17,13 +17,14 @@ import { StudioHeader } from "@/components/StudioHeader";
 import { StudioToolsMenu } from "@/components/StudioToolsMenu";
 import { ContractDeployment } from "@/components/ContractDeployment";
 import { Button } from "@/components/ui/button";
-import { Input, Textarea } from "@/components/ui/input";
+import { Input, Textarea, inputVariants } from "@/components/ui/input";
 import {
   loadWorkspace,
   PREVIEW_HEADER,
   workspaceRequest,
   type Project,
   type ProjectSummary,
+  type ProjectTemplate,
 } from "@/services/workspace";
 
 const labels = {
@@ -47,6 +48,9 @@ export default function Dashboard() {
   const [working, setWorking] = useState(true);
   const [newProject, setNewProject] = useState(false);
   const [name, setName] = useState("");
+  const [templates, setTemplates] = useState<ProjectTemplate[]>([]);
+  const [templateId, setTemplateId] = useState("starter");
+  const selectedTemplate = templates.find((template) => template.id === templateId);
   const [prompt, setPrompt] = useState("");
   const [file, setFile] = useState("src/lib.rs");
   const [tab, setTab] = useState<Tab>("preview");
@@ -82,6 +86,7 @@ export default function Dashboard() {
         if (!active) return;
         setProjects(workspace.projects);
         setAgentEnabled(workspace.agent_enabled);
+        setTemplates(workspace.templates ?? []);
         if (workspace.projects[0]) {
           const next = await workspaceRequest<Project>(
             `/projects/${workspace.projects[0].id}`,
@@ -173,11 +178,12 @@ export default function Dashboard() {
       const created = await workspaceRequest<{ id: string }>(
         "/projects",
         "POST",
-        { name },
+        { name, template_id: templateId },
       );
       receive(await workspaceRequest<Project>(`/projects/${created.id}`));
       setNewProject(false);
       setName("");
+      setTemplateId("starter");
       setPrompt("");
       setShowDeploy(false);
       setTab("preview");
@@ -240,6 +246,27 @@ export default function Dashboard() {
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
+              {selectedTemplate && (
+                <>
+                  <label className="text-xs text-neutral-300" htmlFor="project-template">
+                    Template
+                  </label>
+                  <select
+                    id="project-template"
+                    className={inputVariants({ className: "w-full" })}
+                    value={templateId}
+                    aria-describedby="project-template-description"
+                    onChange={(event) => setTemplateId(event.target.value)}
+                  >
+                    {templates.map((template) => (
+                      <option key={template.id} value={template.id}>{template.name}</option>
+                    ))}
+                  </select>
+                  <p id="project-template-description" className="text-xs text-neutral-400">
+                    {selectedTemplate.description}
+                  </p>
+                </>
+              )}
               <Button variant="primary" disabled={working || building}>
                 Create project
               </Button>

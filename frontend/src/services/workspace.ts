@@ -13,6 +13,13 @@ export type Project = ProjectSummary & {
   wasm_hash: string | null;
 };
 
+export type ProjectTemplate = { id: string; name: string; description: string };
+type WorkspaceSummary = {
+  projects: ProjectSummary[];
+  agent_enabled: boolean;
+  templates?: ProjectTemplate[];
+};
+
 export async function workspaceRequest<T>(
   path: string,
   method = "GET",
@@ -32,13 +39,9 @@ export async function workspaceRequest<T>(
   return data as T;
 }
 
-let bootstrap:
-  Promise<{ projects: ProjectSummary[]; agent_enabled: boolean }> | undefined;
+let bootstrap: Promise<WorkspaceSummary> | undefined;
 export function loadWorkspace() {
-  bootstrap ??= workspaceRequest<{
-    projects: ProjectSummary[];
-    agent_enabled: boolean;
-  }>("/projects").finally(() => {
+  bootstrap ??= workspaceRequest<WorkspaceSummary>("/projects").finally(() => {
     bootstrap = undefined;
   });
   return bootstrap;

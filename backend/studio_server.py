@@ -18,8 +18,8 @@ from uuid import uuid4
 
 import modal
 
-from contract_agent import ModelEndpoint, build_contract
-from contract_runtime import MAX_SOURCE_BYTES, SOURCE_PATHS, STARTER, UserRuntimes
+from contract_agent import AgentBuildError, ModelEndpoint, build_contract
+from contract_runtime import MAX_SOURCE_BYTES, SOURCE_PATHS, TEMPLATES, UserRuntimes, read_template
 
 ROOT = Path(__file__).resolve().parent
 COOKIE = "stella_workspace"
@@ -36,7 +36,7 @@ class Studio:
     def __init__(self, database: Path, *, spawn_build=None, fetch_build=None, checkpoint=None) -> None:
         self.database = database
         self.database.parent.mkdir(parents=True, exist_ok=True)
-        self.starter = {path: (STARTER / path).read_text(encoding="utf-8") for path in SOURCE_PATHS}
+        self.templates = {template["id"]: read_template(template["id"]) for template in TEMPLATES}
         self.spawn_build = spawn_build
         self.fetch_build = fetch_build
         self.checkpoint = checkpoint
@@ -124,6 +124,16 @@ def failed_build(sources, error):
     return sources, "failed", str(error)[:4000], "", None, None, None
 
 
+def build_log(build):
+    if build is None:
+        return ""
+    return "\n\n".join(
+        f"{label}\n{stage.log[-28000:]}" for label, stage in (
+            ("Contract build", build.build), ("Preview build", build.frontend), ("Contract tests", build.tests),
+        ) if stage is not None
+    )
+
+
 def run_build(runtimes, owner, project_id, sources, prompt):
     try:
         runtime = runtimes.open(user_id=owner, project_id=project_id)
@@ -135,13 +145,12 @@ def run_build(runtimes, owner, project_id, sources, prompt):
             sources, summary, build = result.sources, result.summary, result.build
         else:
             build = runtime.build_and_test()
-        log = "\n\n".join(
-            f"{label}\n{stage.log}" for label, stage in (
-                ("Contract build", build.build), ("Preview build", build.frontend), ("Contract tests", build.tests),
-            ) if stage is not None
-        )
         status = "passed" if build.wasm is not None else "failed"
-        return sources, status, log, summary, build.wasm, build.wasm_sha256, build.preview
+        return sources, status, build_log(build), summary, build.wasm, build.wasm_sha256, build.preview
+    except AgentBuildError as error:
+        diagnostics = build_log(error.last_build)
+        log = f"{error}\n\nLast build attempt\n{diagnostics}" if diagnostics else str(error)
+        return error.sources, "failed", log, "", None, None, None
     except Exception as error:
         return failed_build(sources, error)
 
@@ -220,16 +229,21 @@ class Handler(BaseHTTPRequestHandler):
                     rows = db.execute("""SELECT id, name, status, updated_at FROM projects
                                          WHERE owner=? ORDER BY updated_at DESC, rowid DESC""", (owner,)).fetchall()
                 self.write_json({"projects": [dict(row) for row in rows],
+                                 "templates": TEMPLATES,
                                  "agent_enabled": bool(os.environ.get("STELLA_MODEL_BASE_URL", "").strip())})
                 return
             if method == "POST":
-                name = self.body().get("name", "")
+                data = self.body()
+                name = data.get("name", "")
                 if not isinstance(name, str) or not 0 < len(name.strip()) <= 80:
                     raise RequestError(HTTPStatus.BAD_REQUEST, "Use a project name between 1 and 80 characters.")
+                template_id = data.get("template_id", "starter")
+                if not isinstance(template_id, str) or template_id not in self.studio.templates:
+                    raise RequestError(HTTPStatus.BAD_REQUEST, "Choose an available project template.")
                 project_id = uuid4().hex
                 with self.studio.db(write=True) as db:
                     db.execute("INSERT INTO projects (id, owner, name, source) VALUES (?, ?, ?, ?)",
-                               (project_id, owner, name.strip(), json.dumps(self.studio.starter)))
+                               (project_id, owner, name.strip(), json.dumps(self.studio.templates[template_id])))
                 self.write_json({"id": project_id}, HTTPStatus.CREATED)
                 return
         match = PROJECT_ROUTE.fullmatch(self.path)

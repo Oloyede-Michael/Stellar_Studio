@@ -19,6 +19,24 @@ python -m modal run contract_runtime.py::smoke
 
 The first run builds the image with Rust 1.91.1, the `wasm32v1-none` target, Stellar CLI 30.0.1, the dependencies in `Cargo.lock`, Node and esbuild. The smoke test opens two isolated projects with the same project ID under different users, checks that their edits are separate, and builds and tests the first project. If the run passes, it writes `build/stella_starter.wasm` and prints its SHA-256 digest.
 
+## Project templates
+
+Choose a template in **New project** and select **Build & test**. Each project receives its own copy of the template source. The browser previews are local simulations you can try before deploying to Testnet.
+
+| Template | Contract behavior |
+| --- | --- |
+| Digest registry | Only the owner can store a digest. |
+| Account counter | Every account starts at zero and authorizes changes to its own count. |
+| Loan requests | Borrowers authorize requests. The administrator disburses each amount once from their own balance using the configured token. |
+
+For **Loan requests**, the constructor takes `owner` and a `token` contract address. For Testnet XLM, use `CDLZFC3SYJYDZT7K67VZ75HPJVIEUVNIXF47ZG2FB2RMQQVU2HHGCYSC` and fund the administrator's Testnet account. Disbursement amounts use the token's base units. [Stellar Asset Contract](https://developers.stellar.org/docs/tokens/stellar-asset-contract)
+
+To compile the contracts, run their tests, and bundle all three previews in Modal:
+
+```powershell
+python -m modal run contract_runtime.py::verify_templates
+```
+
 ## Connect the agent
 
 Point the CLI at an OpenAI-compatible vLLM deployment. Configure the endpoint to support tool calls. See the [Qwen3.8-27B serving recipe](https://recipes.vllm.ai/Qwen/Qwen3.8-27B) for the parser settings.

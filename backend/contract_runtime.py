@@ -21,6 +21,19 @@ SOURCE_PATHS = (
 MAX_SOURCE_BYTES = 128 * 1024
 MAX_ARTIFACT_BYTES = 512 * 1024
 STARTER = Path(__file__).resolve().parent / "contracts" / "starter"
+TEMPLATE_ROOT = STARTER.parent / "templates"
+TEMPLATES = (
+    {"id": "starter", "name": "Digest registry", "description": "Store a digest that only the owner can update."},
+    {"id": "counter", "name": "Account counter", "description": "Track a separate, authorized count for each account."},
+    {"id": "loan-requests", "name": "Loan requests", "description": "Let borrowers request tokens and the administrator pay each request once."},
+)
+
+
+def read_template(template_id: str) -> dict[str, str]:
+    if not any(template["id"] == template_id for template in TEMPLATES):
+        raise ValueError("Choose an available project template.")
+    root = STARTER if template_id == "starter" else TEMPLATE_ROOT / template_id
+    return {path: (root / path).read_text(encoding="utf-8") for path in SOURCE_PATHS}
 
 app = modal.App("stella-contract-runtime")
 image = (
@@ -197,6 +210,32 @@ class UserRuntimes:
             if runtime is not None:
                 runtime.close()
                 del self._live[key]
+
+
+@app.local_entrypoint()
+def verify_templates() -> None:
+    """Build every project template and run its tests in an isolated sandbox."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    runtimes = UserRuntimes()
+
+    def verify(template_id):
+        identity = {"user_id": "template-verification", "project_id": template_id}
+        try:
+            runtime = runtimes.open(**identity)
+            for path, contents in read_template(template_id).items():
+                runtime.replace_source(path, contents)
+            result = runtime.build_and_test()
+            if not result.wasm or not result.preview:
+                log = "\n".join(stage.log[-5000:] for stage in (result.build, result.frontend, result.tests) if stage)
+                raise RuntimeError(f"{template_id} failed:\n{log}")
+            tests = re.search(r"(?m)^test result: ok\. [1-9]\d* passed;", result.tests.log)
+            print(f"{template_id}: {tests.group()} Wasm SHA-256 {result.wasm_sha256}", flush=True)
+        finally:
+            runtimes.close(**identity)
+
+    with ThreadPoolExecutor(max_workers=2) as workers:
+        list(workers.map(verify, (template["id"] for template in TEMPLATES)))
 
 
 @app.local_entrypoint()
