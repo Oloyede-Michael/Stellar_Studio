@@ -21,24 +21,28 @@ image = (
 )
 
 
-@app.function(
+@app.server(
     image=image,
     gpu="RTX-PRO-6000",
     routing_region="us-east",
     cpu=(2, 8),
     memory=(8192, 32768),
+    port=PORT,
+    startup_timeout=900,
+    target_concurrency=2,
+    max_concurrency=4,
     min_containers=0,
     max_containers=1,
     scaledown_window=300,
     volumes={"/root/.cache/huggingface": weights, "/root/.cache/vllm": kernels},
 )
-@modal.concurrent(max_inputs=4)
-@modal.web_server(PORT, label="stella-studio-model-rtx", startup_timeout=900, requires_proxy_auth=True)
-def inference():
-    subprocess.Popen([
-        "vllm", "serve", MODEL, "--revision", REVISION, "--served-model-name", SERVED_NAME,
-        "--host", "0.0.0.0", "--port", str(PORT), "--max-model-len", "32768",
-        "--max-num-seqs", "4", "--language-model-only", "--enable-prefix-caching",
-        "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder",
-        "--reasoning-parser", "qwen3",
-    ])
+class Inference:
+    @modal.enter()
+    def start(self):
+        subprocess.Popen([
+            "vllm", "serve", MODEL, "--revision", REVISION, "--served-model-name", SERVED_NAME,
+            "--host", "0.0.0.0", "--port", str(PORT), "--max-model-len", "32768",
+            "--max-num-seqs", "4", "--language-model-only", "--enable-prefix-caching",
+            "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder",
+            "--reasoning-parser", "qwen3",
+        ])

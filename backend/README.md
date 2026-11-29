@@ -71,7 +71,7 @@ Deploy the workspace API from this directory with the secret attached. Include t
 
 ```powershell
 $env:STELLA_MODEL_SECRET = 'stella-studio-model'
-$env:STELLA_MODEL_URL_OVERRIDE = 'https://your-rtx-model-endpoint.modal.run/v1'
+$env:STELLA_MODEL_URL_OVERRIDE = 'https://your-rtx-model-endpoint.modal.direct/v1'
 python -m modal deploy --env main --strategy=recreate modal_backend.py
 ```
 
