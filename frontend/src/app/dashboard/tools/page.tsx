@@ -23,10 +23,7 @@ import {
   MessageTool,
   TransactionTools,
 } from "@/components/tools/TransactionTools";
-
-/* ─── Shared class strings ──────────────────────────────────────────────── */
-const btnPrimary =
-  "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#dfccff] rounded-lg bg-[#dfccff] text-[#201334] text-[13px] font-[550] cursor-pointer disabled:cursor-default disabled:opacity-55";
+import { Button } from "@/components/ui/button";
 
 function readTool(): ToolId {
   const id = window.location.hash.slice(1);
@@ -107,9 +104,11 @@ function ToolView({
             Choose a project, run Build &amp; test, then open Deployment options
             to review the Wasm upload and contract creation.
           </p>
-          <Link className={`${btnPrimary} w-fit`} href="/dashboard">
-            Open projects <ArrowRight size={15} />
-          </Link>
+          <Button asChild variant="primary" className="w-fit">
+            <Link href="/dashboard">
+              Open projects <ArrowRight size={15} />
+            </Link>
+          </Button>
         </div>
       );
   }
@@ -159,7 +158,9 @@ export default function ToolsPage() {
               <h1 className="text-[clamp(23px,3.5vw,37px)] font-[650] tracking-[-0.045em] wrap-anywhere">
                 {tools[id].title}
               </h1>
-              <p className="text-[13px] text-[#b7aebf]">{tools[id].description}</p>
+              <p className="text-[13px] text-[#b7aebf]">
+                {tools[id].description}
+              </p>
             </div>
           </div>
           <ToolView key={id} id={id} choose={choose} />
