@@ -1,7 +1,17 @@
 "use client";
 
 import Link from "next/link";
-import { ArrowUpRight, Blocks, Bookmark, ChevronDown, Code2, Fingerprint, Globe, Layers3, Wallet } from "lucide-react";
+import {
+  ArrowUpRight,
+  Blocks,
+  Bookmark,
+  ChevronDown,
+  Code2,
+  Fingerprint,
+  Globe,
+  Layers3,
+  Wallet,
+} from "lucide-react";
 
 export const tools = {
   overview: { title: "Stellar tools", description: "Inspect accounts, build transactions, and explore the network." },
@@ -38,27 +48,69 @@ export function toolLink(id: ToolId) {
   return `/dashboard/tools#${id}`;
 }
 
-export function StudioToolsMenu({ current, choose, allow }: {
-  current?: ToolId; choose?: (id: ToolId) => void; allow?: () => boolean;
+export function StudioToolsMenu({
+  current,
+  choose,
+  allow,
+}: {
+  current?: ToolId;
+  choose?: (id: ToolId) => void;
+  allow?: () => boolean;
 }) {
   function select(event: React.MouseEvent<HTMLAnchorElement>, id: ToolId) {
     if (allow && !allow()) {
       event.preventDefault();
       return;
     }
-    if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey) choose?.(id);
+    if (!event.metaKey && !event.ctrlKey && !event.shiftKey && !event.altKey)
+      choose?.(id);
   }
+
   return (
-    <nav aria-label="Stellar tools" className="studio-tools-menu">
-      <Link className="studio-menu-root" href={toolLink("overview")} scroll={false}
-        onClick={(event) => select(event, "overview")} aria-current={current === "overview" ? "page" : undefined}>
+    /*
+     * studio-tools-menu:
+     *   mt-[12px] pt-[12px] grid gap-[3px] border-t border-[#292431]
+     *
+     * Hover/active/open states handled by globals.css via
+     * .studio-tools-menu selectors.
+     */
+    <nav
+      aria-label="Stellar tools"
+      className="studio-tools-menu mt-[12px] pt-[12px] grid gap-[3px] border-t border-[#292431]"
+    >
+      {/* studio-menu-root */}
+      <Link
+        className="flex items-center justify-between gap-[8px] rounded-[7px] px-[8px] py-[8px] text-[13px] cursor-pointer font-[650]"
+        href={toolLink("overview")}
+        scroll={false}
+        onClick={(event) => select(event, "overview")}
+        aria-current={current === "overview" ? "page" : undefined}
+      >
         Stellar tools <ArrowUpRight size={13} />
       </Link>
+
       {groups.map(({ label, icon: Icon, ids }) => (
         <details key={label} open={ids.some((id) => id === current) || undefined}>
-          <summary><Icon size={15} />{label}<ChevronDown size={13} className="studio-menu-chevron" /></summary>
-          {ids.map((id) => <Link key={id} href={toolLink(id)} scroll={false} onClick={(event) => select(event, id)}
-            aria-current={current === id ? "page" : undefined}>{tools[id].title}</Link>)}
+          {/* studio-tools-menu summary */}
+          <summary className="flex items-center gap-[8px] rounded-[7px] px-[8px] py-[8px] text-[13px] cursor-pointer">
+            <Icon size={15} />
+            {label}
+            {/* studio-menu-chevron: transition handled by globals.css */}
+            <ChevronDown size={13} className="studio-menu-chevron ml-auto transition-transform duration-150 ease-[ease]" />
+          </summary>
+          {ids.map((id) => (
+            /* studio-tools-menu details a */
+            <Link
+              key={id}
+              className="block px-[8px] py-[6px] pl-[30px] rounded-[7px] text-[12px] text-[#c7b6d5]"
+              href={toolLink(id)}
+              scroll={false}
+              onClick={(event) => select(event, id)}
+              aria-current={current === id ? "page" : undefined}
+            >
+              {tools[id].title}
+            </Link>
+          ))}
         </details>
       ))}
     </nav>
