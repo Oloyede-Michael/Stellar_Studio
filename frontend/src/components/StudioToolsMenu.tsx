@@ -76,11 +76,11 @@ export function StudioToolsMenu({
      */
     <nav
       aria-label="Stellar tools"
-      className="studio-tools-menu mt-[12px] pt-[12px] grid gap-[3px] border-t border-[#292431]"
+      className="studio-tools-menu mt-3 pt-3 grid gap-0.75 border-t border-[#292431]"
     >
       {/* studio-menu-root */}
       <Link
-        className="flex items-center justify-between gap-[8px] rounded-[7px] px-[8px] py-[8px] text-[13px] cursor-pointer font-[650]"
+        className="flex items-center justify-between gap-2 rounded-[7px] px-2 py-2 text-[13px] cursor-pointer font-[650]"
         href={toolLink("overview")}
         scroll={false}
         onClick={(event) => select(event, "overview")}
@@ -92,7 +92,7 @@ export function StudioToolsMenu({
       {groups.map(({ label, icon: Icon, ids }) => (
         <details key={label} open={ids.some((id) => id === current) || undefined}>
           {/* studio-tools-menu summary */}
-          <summary className="flex items-center gap-[8px] rounded-[7px] px-[8px] py-[8px] text-[13px] cursor-pointer">
+          <summary className="flex items-center gap-2 rounded-[7px] px-2 py-2 text-[13px] cursor-pointer">
             <Icon size={15} />
             {label}
             {/* studio-menu-chevron: transition handled by globals.css */}
@@ -102,7 +102,7 @@ export function StudioToolsMenu({
             /* studio-tools-menu details a */
             <Link
               key={id}
-              className="block px-[8px] py-[6px] pl-[30px] rounded-[7px] text-[12px] text-[#c7b6d5]"
+              className="block px-2 py-1.5 pl-7.5 rounded-[7px] text-[12px] text-[#c7b6d5]"
               href={toolLink(id)}
               scroll={false}
               onClick={(event) => select(event, id)}
