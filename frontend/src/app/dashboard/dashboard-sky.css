@@ -1,7 +1,7 @@
 .studio-glass {
-  background: linear-gradient(145deg, #21172dbd, #0e0a15a8);
-  backdrop-filter: blur(16px) saturate(145%);
-  box-shadow: inset 0 1px 0 #fff1;
+  background: linear-gradient(145deg, #21172d4d, #0e0a152e);
+  backdrop-filter: blur(5px) saturate(145%);
+  box-shadow: inset 0 1px 0 #fff2;
 }
 
 .dashboard-sky {
@@ -10,6 +10,7 @@
   overflow: hidden;
   pointer-events: none;
   background:
+    radial-gradient(ellipse at 0% 14%, #291740 0%, transparent 35%),
     radial-gradient(ellipse at 82% 20%, #241339 0%, transparent 55%),
     radial-gradient(ellipse at 30% 82%, #160f23 0%, transparent 50%);
 }
@@ -18,6 +19,11 @@
   position: absolute;
   inset: 0;
   background:
+    radial-gradient(circle at 4% 5%, #e9d9ff 1px, transparent 2.5px),
+    radial-gradient(circle at 7% 35%, #b9a8ed 1px, transparent 2.5px),
+    radial-gradient(circle at 12% 58%, #e9d9ff 1.5px, transparent 3px),
+    radial-gradient(circle at 16% 76%, #ad8de7 1px, transparent 2.5px),
+    radial-gradient(circle at 79% 4%, #e9d9ff 1px, transparent 2.5px),
     radial-gradient(circle at 23% 21%, #e9d9ff 1px, transparent 2px),
     radial-gradient(circle at 35% 73%, #b9a8ed 0.8px, transparent 2px),
     radial-gradient(circle at 39% 36%, #d9c5ff 1px, transparent 2px),

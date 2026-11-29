@@ -53,13 +53,13 @@ Set `STELLA_MODEL_API_KEY` in the invoking process if the endpoint expects beare
 
 ### Deploy the hosted model
 
-Studio uses Qwen3.8-27B through a private Modal Dedicated Endpoint. Create the endpoint once in the same environment as the workspace API.
+The private Modal web endpoint serves Qwen3.8-27B-FP8 on one RTX PRO 6000. It caches model weights and compiled kernels in Modal Volumes and scales to zero after five idle minutes. Studio requests tool calls with Qwen thinking disabled. An unchanged template and its original prompt go directly to the sandbox build and tests.
 
 ```powershell
-python -m modal endpoint create --env main --name stella-studio-qwen --model Qwen/Qwen3.8-27B --routing-region us-east --min-containers 0 --max-containers 1 --scaledown-window 240
+python -m modal deploy --env main modal_model.py
 ```
 
-Once provisioning finishes, run `python -m modal endpoint info stella-studio-qwen --env main` for the service URL. Create a Modal Secret called `stella-studio-model` in that environment with these values. [Dedicated Endpoints](https://modal.com/docs/guide/endpoints) · [Proxy tokens](https://modal.com/docs/guide/webhook-proxy-auth)
+Use the service URL printed by the deployment. Create a Modal Secret called `stella-studio-model` in that environment with these values. [RTX PRO 6000 on Modal](https://modal.com/docs/guide/gpu) · [Proxy tokens](https://modal.com/docs/guide/webhook-proxy-auth)
 
 | Secret key | Value |
 | --- | --- |
@@ -71,8 +71,11 @@ Deploy the workspace API from this directory with the secret attached. Include t
 
 ```powershell
 $env:STELLA_MODEL_SECRET = 'stella-studio-model'
+$env:STELLA_MODEL_URL_OVERRIDE = 'https://your-rtx-model-endpoint.modal.direct/v1'
 python -m modal deploy --env main --strategy=recreate modal_backend.py
 ```
+
+`STELLA_MODEL_URL_OVERRIDE` lets an existing deployment reuse its model name and proxy token while replacing the URL stored in the secret. If the secret already points to the RTX endpoint, omit the override.
 
 The CLI exports the generated Rust project and Wasm under `build/generated` after a passing build. Use `--output` to give another run its own destination.
 
@@ -86,7 +89,7 @@ The [reference index](docs/stellar/README.md) shows what each topic covers. The 
 
 Instantiate one `UserRuntimes` registry per backend process using a running or deployed Modal app. Call `open` with the signed-in user's ID and an authorized project ID. Pass that runtime to `build_contract` with the model endpoint. The model sees build and test logs and can revise the code and try again.
 
-Each active user/project pair has its own writable Modal Sandbox. Sessions have five minutes of idle time and a 30-minute maximum lifetime. They start from the same image, with outbound networking blocked. The starter supports edits to `src/lib.rs`, `src/test.rs`, and the HTML, CSS and JavaScript files in `preview/`. The local Studio API restores those files from its SQLite project store on each build.
+Each active user/project pair has its own writable Modal Sandbox. Sessions have five minutes of idle time and a 30-minute maximum lifetime. The shared image includes precompiled Rust dependencies for Wasm builds and native tests. Sandboxes rebuild and test the project's source with outbound networking blocked. The starter supports edits to `src/lib.rs`, `src/test.rs`, and the HTML, CSS and JavaScript files in `preview/`. The local Studio API restores those files from its SQLite project store on each build.
 
 ## Deploy a build
 

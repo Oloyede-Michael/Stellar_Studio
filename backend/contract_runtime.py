@@ -23,9 +23,37 @@ MAX_ARTIFACT_BYTES = 512 * 1024
 STARTER = Path(__file__).resolve().parent / "contracts" / "starter"
 TEMPLATE_ROOT = STARTER.parent / "templates"
 TEMPLATES = (
-    {"id": "starter", "name": "Digest registry", "description": "Store a digest that only the owner can update."},
-    {"id": "counter", "name": "Account counter", "description": "Track a separate, authorized count for each account."},
-    {"id": "loan-requests", "name": "Loan requests", "description": "Let borrowers request tokens and the administrator pay each request once."},
+    {
+        "id": "starter",
+        "name": "Digest registry",
+        "description": "Store a digest that only the owner can update.",
+        "prompt": (
+            "Build a Soroban digest registry on Stellar Testnet. Let anyone read the current 32-byte digest "
+            "and require the owner's authorization to update it. Give the browser preview a way to enter and "
+            "look up a digest. Test the empty registry, an authorized update, and a rejected update from another signer."
+        ),
+    },
+    {
+        "id": "counter",
+        "name": "Account counter",
+        "description": "Track a separate, authorized count for each account.",
+        "prompt": (
+            "Build a Soroban counter on Stellar Testnet that tracks a separate count for each account. Start every "
+            "count at zero and require the account owner's authorization to increment it. Create a browser preview "
+            "for looking up and incrementing a count. Test that counts stay independent and other signers cannot change them."
+        ),
+    },
+    {
+        "id": "loan-requests",
+        "name": "Loan requests",
+        "description": "Let borrowers request tokens and the administrator pay each request once.",
+        "prompt": (
+            "Build a Soroban loan-request app on Stellar Testnet. Let borrowers submit authenticated requests for a "
+            "positive amount of a configured token. Only the administrator can disburse tokens to the borrower, once "
+            "per request. Create a browser preview for submitting requests and checking whether they were paid. "
+            "Test unauthorized disbursement, duplicate payments, and a failed transfer."
+        ),
+    },
 )
 
 
@@ -61,6 +89,10 @@ image = (
     .add_local_dir(STARTER / "preview", f"{PROJECT}/preview", copy=True)
     .run_commands(f"cd {PROJECT} && cargo fetch --locked")
     .env({"CARGO_NET_OFFLINE": "true", "CARGO_BUILD_JOBS": "2"})
+    .run_commands(
+        f"cd {PROJECT} && stellar contract build --locked --out-dir /tmp/stella-image-build",
+        f"cd {PROJECT} && cargo test --lib --locked --offline --no-run",
+    )
 )
 
 

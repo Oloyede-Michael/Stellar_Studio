@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 import re
 import secrets
 import sqlite3
@@ -230,7 +229,7 @@ class Handler(BaseHTTPRequestHandler):
                                          WHERE owner=? ORDER BY updated_at DESC, rowid DESC""", (owner,)).fetchall()
                 self.write_json({"projects": [dict(row) for row in rows],
                                  "templates": TEMPLATES,
-                                 "agent_enabled": bool(os.environ.get("STELLA_MODEL_BASE_URL", "").strip())})
+                                 "agent_enabled": bool(ModelEndpoint.configured_url())})
                 return
             if method == "POST":
                 data = self.body()
@@ -280,7 +279,7 @@ class Handler(BaseHTTPRequestHandler):
                     or any(not isinstance(text, str) or len(text.encode()) > MAX_SOURCE_BYTES
                            for text in source.values())):
                 raise RequestError(HTTPStatus.BAD_REQUEST, "Send the workspace's five source files within 128 KiB each.")
-            if prompt and not os.environ.get("STELLA_MODEL_BASE_URL", "").strip():
+            if prompt and not ModelEndpoint.configured_url():
                 raise RequestError(HTTPStatus.SERVICE_UNAVAILABLE, "Set STELLA_MODEL_BASE_URL to enable the model.")
             with self.studio.db(write=True) as db:
                 db.execute("BEGIN IMMEDIATE")
