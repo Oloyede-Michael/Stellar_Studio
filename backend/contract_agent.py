@@ -17,6 +17,7 @@ from contract_runtime import SOURCE_PATHS, TEMPLATES, read_template
 
 RETRYABLE_MODEL_STATUS = {408, 429, 500, 502, 503, 504}
 MODEL_REQUEST_DEADLINE = 360
+MODEL_HTTP_TIMEOUT = 240
 AGENT_TIME_LIMIT = 22 * 60
 MAX_STALLED_TURNS = 10
 MODEL_OUTPUT_TOKENS = 4096
@@ -169,7 +170,7 @@ class ModelEndpoint:
         delay = 5
         while True:
             try:
-                with urlopen(request, timeout=min(180, max(1, deadline - monotonic()))) as response:
+                with urlopen(request, timeout=min(MODEL_HTTP_TIMEOUT, max(1, deadline - monotonic()))) as response:
                     choice = json.load(response)["choices"][0]
                     return {**choice["message"], "finish_reason": choice.get("finish_reason")}
             except HTTPError as error:
@@ -347,12 +348,13 @@ def build_contract(
     announce("Planning the project changes")
     while monotonic() < deadline and stalled_turns < MAX_STALLED_TURNS:
         can_use_template = untouched_starter and sources == initial
-        think = repeated_failure > 1 or stalled_turns >= 3
         try:
             if len(json.dumps(messages, ensure_ascii=False).encode("utf-8")) > HISTORY_LIMIT_BYTES:
                 messages = fresh_context()
+            think = len(messages) == 2 and (repeated_failure > 1 or stalled_turns >= 3)
             try:
-                message = endpoint.next_message(messages, "required", max_tokens=max(max_tokens, 8192) if think else max_tokens,
+                token_budget = max(max_tokens, 6144) if think else max_tokens
+                message = endpoint.next_message(messages, "required", max_tokens=token_budget,
                                                 think=think, time_budget=deadline - monotonic())
             except ModelBadRequest:
                 announce("Retrying with a fresh model context")
@@ -361,7 +363,7 @@ def build_contract(
         except RuntimeError as error:
             raise AgentBuildError(str(error), sources, last_build) from error
         truncated = message.get("finish_reason") == "length"
-        max_tokens = 8192 if truncated or think else MODEL_OUTPUT_TOKENS
+        max_tokens = 8192 if truncated else MODEL_OUTPUT_TOKENS
         calls = []
         for call in message.get("tool_calls") or []:
             try:
