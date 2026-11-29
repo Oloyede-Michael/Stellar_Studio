@@ -60,6 +60,8 @@ export default function Dashboard() {
   const [error, setError] = useState("");
   const [showDeploy, setShowDeploy] = useState(false);
   const building = project?.status === "running";
+  const activity = project?.activity ?? [];
+  const buildSteps = building ? activity.slice(-8) : activity;
   const changed =
     project !== null &&
     Object.keys(source).some((path) => source[path] !== project.source[path]);
@@ -522,16 +524,38 @@ export default function Dashboard() {
                   )}
 
                   {tab === "logs" && (
-                    /* studio-logs */
-                    <pre
-                      className="w-full min-h-102.5 p-3.5 bg-[#0e0c13] rounded-b-xl text-[#e8d9ff] font-mono text-[13px] leading-[1.55] whitespace-pre-wrap wrap-anywhere max-h-167.5 overflow-y-auto"
-                      aria-live="polite"
-                    >
-                      {building
-                        ? "The isolated Modal workspace is building your project. Results will appear here."
-                        : project.log ||
-                          "Build the project to see compiler and test output."}
-                    </pre>
+                    <div className="min-h-102.5 max-h-167.5 overflow-y-auto rounded-b-xl bg-[#0e0c13]">
+                      {(building || activity.length > 0) && (
+                        <section aria-label="Build activity" className="border-b border-[#302739] px-4 py-3.5">
+                          <h2 className="text-sm font-semibold">
+                            {building ? "Studio is building your project" : "Build activity"}
+                          </h2>
+                          {building && (
+                            <p className="sr-only" role="status">
+                              {activity.at(-1) ?? "Preparing your workspace"}
+                            </p>
+                          )}
+                          <ol className="mt-2 grid gap-1.5 text-[13px] text-[#c9bdd5]">
+                            {(buildSteps.length ? buildSteps : ["Preparing your workspace"]).map(
+                              (label, index, events) => {
+                                const active = building && index === events.length - 1;
+                                return (
+                                  <li key={`${label}-${index}`} aria-current={active ? "step" : undefined} className="flex items-start gap-2">
+                                    <span aria-hidden="true" className={`mt-1.5 size-1.5 shrink-0 rounded-full ${active ? "bg-[#d9b7ff] motion-safe:animate-pulse" : "bg-[#70617e]"}`} />
+                                    {label}
+                                  </li>
+                                );
+                              },
+                            )}
+                          </ol>
+                        </section>
+                      )}
+                      {(project.log || !building) && (
+                        <pre className="p-3.5 font-mono text-[13px] leading-[1.55] whitespace-pre-wrap wrap-anywhere text-[#e8d9ff]">
+                          {project.log || "Build the project to see compiler and test output."}
+                        </pre>
+                      )}
+                    </div>
                   )}
 
                   {tab === "preview" &&

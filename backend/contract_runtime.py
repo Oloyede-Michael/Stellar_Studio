@@ -2,6 +2,7 @@
 
 import base64
 import re
+from collections.abc import Callable
 from dataclasses import dataclass
 from hashlib import sha256
 from pathlib import Path
@@ -134,8 +135,10 @@ class ContractRuntime:
         with self._lock:
             self._sandbox.filesystem.write_text(source, self._source_path(path))
 
-    def build_and_test(self) -> BuildResult:
+    def build_and_test(self, report: Callable[[str], None] | None = None) -> BuildResult:
         with self._lock:
+            if report:
+                report("Compiling smart contract")
             cleanup = self._run("rm", "-f", WASM_PATH)
             if cleanup.exit_code:
                 return BuildResult(build=cleanup)
@@ -153,6 +156,8 @@ class ContractRuntime:
             if not wasm.startswith(b"\x00asm\x01\x00\x00\x00"):
                 return BuildResult(build=Stage(1, "Compiler output is not Wasm."))
 
+            if report:
+                report("Building browser preview")
             frontend = self._run(
                 "/opt/stella-preview/node_modules/.bin/esbuild", "preview/app.js", "preview/style.css",
                 "--bundle", "--platform=browser", "--outdir=/tmp/stella-preview",
@@ -173,6 +178,8 @@ class ContractRuntime:
             )
 
             # Capture the bytes before native tests can modify sandbox files.
+            if report:
+                report("Running contract tests")
             tests = self._run("cargo", "test", "--lib", "--locked", "--offline")
             passing_test = re.search(r"(?m)^test result: ok\. [1-9]\d* passed;", tests.log)
             if tests.exit_code == 0 and not passing_test:
