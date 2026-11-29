@@ -12,6 +12,8 @@ from typing import TYPE_CHECKING
 from urllib.error import HTTPError, URLError
 from urllib.request import Request, urlopen
 
+from modal.exception import Error as ModalError
+
 from stellar_reference import DOC_TOPICS, read_stellar_docs
 from contract_runtime import SOURCE_PATHS, TEMPLATES, read_template
 
@@ -423,13 +425,13 @@ def build_contract(
                         contents = arguments["source"]
                     changed = sources[path] != contents
                     if changed:
+                        runtime.replace_source(path, contents)
+                        sources[path] = contents
+                        build = None
                         announce({
                             "src/lib.rs": "Writing smart contract",
                             "src/test.rs": "Writing contract tests",
                         }.get(path, "Updating browser preview"))
-                        runtime.replace_source(path, contents)
-                        sources[path] = contents
-                        build = None
                     output = {"saved": path, "changed": changed}
                 elif name == "use_project_template":
                     template_id = arguments["template_id"]
@@ -457,6 +459,9 @@ def build_contract(
                     output = {"error": "Unknown contract tool."}
             except (KeyError, TypeError, ValueError) as error:
                 output = {"error": str(error)}
+            except ModalError as error:
+                raise AgentBuildError("The isolated runtime became unavailable. Your latest draft was saved.",
+                                      sources, last_build) from error
             messages.append({
                 "role": "tool",
                 "tool_call_id": call["id"],

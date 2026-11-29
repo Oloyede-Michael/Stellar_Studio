@@ -220,8 +220,9 @@ class ContractRuntime:
 class UserRuntimes:
     """Session registry for a single Studio backend process."""
 
-    def __init__(self, modal_app: modal.App = app) -> None:
+    def __init__(self, modal_app: modal.App = app, *, idle_timeout: int | None = 300) -> None:
         self._app = modal_app
+        self._idle_timeout = idle_timeout
         self._live: dict[tuple[str, str], ContractRuntime] = {}
         self._lock = Lock()
 
@@ -244,7 +245,7 @@ class UserRuntimes:
                 cpu=(2, 2),
                 memory=(4096, 4096),
                 timeout=1800,
-                idle_timeout=300,
+                idle_timeout=self._idle_timeout,
             )
             runtime = ContractRuntime(sandbox)
             self._live[key] = runtime
@@ -333,7 +334,7 @@ def agent(prompt: str, output: str = "build/generated") -> None:
     destination = Path(output)
     if destination.exists():
         raise FileExistsError(f"Choose a new output directory. {destination} already exists.")
-    runtimes = UserRuntimes()
+    runtimes = UserRuntimes(idle_timeout=None)
     project = {"user_id": "local-cli-user", "project_id": "contract-agent"}
     try:
         result = build_contract(prompt, runtimes.open(**project), endpoint)

@@ -4,8 +4,10 @@ from io import BytesIO
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
+from modal.exception import Error as ModalError
+
 from contract_agent import AgentBuildError, ModelBadRequest, ModelEndpoint, build_contract
-from contract_runtime import BuildResult, Stage, TEMPLATES, read_template
+from contract_runtime import BuildResult, Stage, TEMPLATES, UserRuntimes, read_template
 
 
 def tool(name, arguments, call_id):
@@ -153,6 +155,25 @@ class AgentTests(unittest.TestCase):
             build_contract("Build a crowdfunding dApp.", self.runtime, self.endpoint)
         self.assertEqual("<main>LaunchJar</main>", error.exception.sources["preview/index.html"])
         self.assertEqual(1, self.runtime.build_and_test.call_count)
+
+    def test_runtime_failure_retains_previous_successful_edits(self):
+        original_tests = self.sources["src/test.rs"]
+        self.runtime.replace_source.side_effect = [None, ModalError("Sandbox unavailable")]
+        self.endpoint.next_message.return_value = {"tool_calls": [
+            tool("replace_source", {"path": "src/lib.rs", "source": "revised contract"}, "contract"),
+            tool("replace_source", {"path": "src/test.rs", "source": "unsaved tests"}, "tests"),
+        ]}
+        with self.assertRaisesRegex(AgentBuildError, "latest draft was saved") as error:
+            build_contract("Update the contract.", self.runtime, self.endpoint)
+        self.assertEqual("revised contract", error.exception.sources["src/lib.rs"])
+        self.assertEqual(original_tests, error.exception.sources["src/test.rs"])
+
+    def test_hosted_runtime_can_stay_alive_during_long_inference(self):
+        with patch("contract_runtime.modal.Sandbox.create") as create:
+            UserRuntimes(idle_timeout=None).open(user_id="user", project_id="project")
+        self.assertIsNone(create.call_args.kwargs["idle_timeout"])
+        self.assertEqual(1800, create.call_args.kwargs["timeout"])
+        self.assertTrue(create.call_args.kwargs["block_network"])
 
     def test_rejected_context_returns_a_safe_user_facing_error(self):
         endpoint = ModelEndpoint("https://model.example/v1", "stella-studio-qwen")

@@ -1,5 +1,6 @@
 """Deploy with: python -m modal deploy --strategy=recreate modal_backend.py"""
 
+import logging
 import os
 from http.server import ThreadingHTTPServer
 from pathlib import Path
@@ -11,6 +12,7 @@ from contract_runtime import STARTER, TEMPLATE_ROOT, UserRuntimes, image as sand
 from studio_server import Handler, Studio, run_build
 
 APP_NAME = "stella-studio-api"
+LOGGER = logging.getLogger(__name__)
 PORT = 8090
 STORE = Path("/studio-data")
 app = modal.App(APP_NAME)
@@ -37,13 +39,17 @@ def with_workspace_sources(base):
 @app.function(image=with_workspace_sources(sandbox_image), timeout=1800,
               max_containers=2, secrets=model_secrets)
 def build_workspace(owner, project_id, sources, prompt):
-    runtimes = UserRuntimes(modal.App.lookup(APP_NAME))
+    # Model inference runs outside the sandbox and can outlast an idle timeout.
+    runtimes = UserRuntimes(modal.App.lookup(APP_NAME), idle_timeout=None)
     build_id = modal.current_function_call_id()
     try:
         return run_build(runtimes, owner, project_id, sources, prompt,
                          lambda events: activity.put(build_id, events))
     finally:
-        runtimes.close(user_id=owner, project_id=project_id)
+        try:
+            runtimes.close(user_id=owner, project_id=project_id)
+        except modal.exception.Error:
+            LOGGER.warning("Could not release the build sandbox")
 
 
 def enqueue_build(owner, project_id, sources, prompt):
