@@ -9,6 +9,7 @@ import {
   Code2,
   Fingerprint,
   Globe,
+  House,
   Layers3,
   Wallet,
 } from "lucide-react";
@@ -123,6 +124,30 @@ export function toolLink(id: ToolId) {
   return `/dashboard/tools#${id}`;
 }
 
+export function StudioHomeLink({
+  current,
+  open,
+}: {
+  current?: boolean;
+  open?: () => void;
+}) {
+  return (
+    <Link
+      href="/dashboard"
+      data-sky-target=""
+      aria-current={current ? "page" : undefined}
+      onNavigate={open ? (event) => {
+        event.preventDefault();
+        open();
+      } : undefined}
+      className="studio-project mb-3 flex items-center gap-2.25 rounded-lg border border-transparent p-2.25 text-[13px]"
+    >
+      <House size={16} className="shrink-0 text-[#a993c9]" aria-hidden="true" />
+      Home
+    </Link>
+  );
+}
+
 export function StudioToolsMenu({
   current,
   choose,
@@ -157,6 +182,7 @@ export function StudioToolsMenu({
       <Link
         className="flex items-center justify-between gap-2 rounded-[7px] px-2 py-2 text-[13px] cursor-pointer font-[650]"
         href={toolLink("overview")}
+        data-sky-target=""
         scroll={false}
         onClick={(event) => select(event, "overview")}
         aria-current={current === "overview" ? "page" : undefined}
@@ -170,7 +196,7 @@ export function StudioToolsMenu({
           open={ids.some((id) => id === current) || undefined}
         >
           {/* studio-tools-menu summary */}
-          <summary className="flex items-center gap-2 rounded-[7px] px-2 py-2 text-[13px] cursor-pointer">
+          <summary data-sky-target="" className="flex items-center gap-2 rounded-[7px] px-2 py-2 text-[13px] cursor-pointer">
             <Icon size={15} />
             {label}
             {/* studio-menu-chevron: transition handled by globals.css */}
@@ -185,6 +211,7 @@ export function StudioToolsMenu({
               key={id}
               className="block px-2 py-1.5 pl-7.5 rounded-[7px] text-[12px] text-[#c7b6d5]"
               href={toolLink(id)}
+              data-sky-target=""
               scroll={false}
               onClick={(event) => select(event, id)}
               aria-current={current === id ? "page" : undefined}
