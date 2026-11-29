@@ -18,6 +18,7 @@ from uuid import uuid4
 
 import modal
 
+from acceptance_policy import project_suite
 from contract_agent import AgentBuildError, ModelEndpoint, build_contract
 from contract_runtime import MAX_SOURCE_BYTES, SOURCE_PATHS, TEMPLATES, UserRuntimes, read_template
 
@@ -62,6 +63,8 @@ class Studio:
                 db.execute("ALTER TABLE projects ADD COLUMN build_id TEXT")
             if "activity" not in columns:
                 db.execute("ALTER TABLE projects ADD COLUMN activity TEXT NOT NULL DEFAULT '[]'")
+            if "acceptance_profile" not in columns:
+                db.execute("ALTER TABLE projects ADD COLUMN acceptance_profile TEXT")
             db.execute("""UPDATE projects SET status='failed', log='Build interrupted by a server restart.'
                           WHERE status='running' AND build_id IS NULL""")
 
@@ -82,14 +85,14 @@ class Studio:
     @staticmethod
     def project(db, owner: str, project_id: str, *, artifact: bool = False):
         fields = "wasm" if artifact else (
-            "id, name, source, status, log, summary, wasm_hash, preview, updated_at, build_id, activity"
+            "id, name, source, status, log, summary, wasm_hash, preview, updated_at, build_id, activity, acceptance_profile"
         )
         row = db.execute(f"SELECT {fields} FROM projects WHERE owner=? AND id=?", (owner, project_id)).fetchone()
         if row is None:
             raise RequestError(HTTPStatus.NOT_FOUND, "Project not found.")
         return row
 
-    def build(self, owner: str, project_id: str, sources: dict, prompt: str) -> None:
+    def build(self, owner: str, project_id: str, sources: dict, prompt: str, acceptance_profile: str | None) -> None:
         try:
             with self.runtime_lock:
                 if self.runtimes is None:
@@ -99,7 +102,8 @@ class Studio:
                 with self.db(write=True) as db:
                     db.execute("UPDATE projects SET activity=? WHERE owner=? AND id=? AND status='running'",
                                (json.dumps(activity), owner, project_id))
-            result = run_build(self.runtimes, owner, project_id, sources, prompt, publish)
+            result = run_build(self.runtimes, owner, project_id, sources, prompt, publish,
+                               acceptance_profile=acceptance_profile)
         except Exception as error:
             result = failed_build(sources, error)
         self.record_build(owner, project_id, None, result)
@@ -108,10 +112,12 @@ class Studio:
         sources, status, log, summary, wasm, wasm_hash, preview, *activity = result
         with self.db(write=True) as db:
             db.execute("""UPDATE projects SET source=?, status=?, log=?, summary=?, wasm=?, wasm_hash=?,
-                        preview=?, activity=COALESCE(?, activity), build_id=NULL, updated_at=CURRENT_TIMESTAMP
+                        preview=?, activity=COALESCE(?, activity), build_id=NULL, updated_at=CURRENT_TIMESTAMP,
+                        acceptance_profile=COALESCE(acceptance_profile, ?)
                         WHERE owner=? AND id=? AND status='running' AND build_id IS ?""",
                        (json.dumps(sources), status, log[-96000:], summary[:8000], wasm, wasm_hash,
-                        preview, json.dumps(activity[0]) if activity else None, owner, project_id, build_id))
+                        preview, json.dumps(activity[0]) if activity else None, project_suite("", sources),
+                        owner, project_id, build_id))
 
     def live_activity(self, build_id):
         if build_id and self.fetch_activity:
@@ -156,11 +162,13 @@ def build_log(build):
     return "\n\n".join(
         f"{label}\n{excerpt(stage.log)}" for label, stage in (
             ("Contract build", build.build), ("Preview build", build.frontend), ("Contract tests", build.tests),
+            ("Independent contract acceptance", build.acceptance_contract),
+            ("Independent browser acceptance", build.acceptance_browser),
         ) if stage is not None
     )
 
 
-def run_build(runtimes, owner, project_id, sources, prompt, publish=None):
+def run_build(runtimes, owner, project_id, sources, prompt, publish=None, *, acceptance_profile=None):
     activity = []
 
     def report(label):
@@ -183,10 +191,11 @@ def run_build(runtimes, owner, project_id, sources, prompt, publish=None):
             runtime.replace_source(path, contents)
         summary = ""
         if prompt:
-            result = build_contract(prompt, runtime, ModelEndpoint.from_environment(), report)
+            result = build_contract(prompt, runtime, ModelEndpoint.from_environment(), report,
+                                    acceptance_profile=acceptance_profile)
             sources, summary, build = result.sources, result.summary, result.build
         else:
-            build = runtime.build_and_test(report)
+            build = runtime.build_and_test(report, acceptance_profile=acceptance_profile)
         status = "passed" if build.wasm is not None else "failed"
         return sources, status, build_log(build), summary, build.wasm, build.wasm_sha256, build.preview, activity
     except AgentBuildError as error:
@@ -308,6 +317,7 @@ class Handler(BaseHTTPRequestHandler):
             if action is None:
                 data = dict(row)
                 build_id = data.pop("build_id")
+                data.pop("acceptance_profile")
                 data["activity"] = self.studio.live_activity(build_id) or json.loads(data["activity"])
                 data["source"] = json.loads(data["source"])
                 self.write_json(data)
@@ -330,15 +340,19 @@ class Handler(BaseHTTPRequestHandler):
                 row = self.studio.project(db, owner, project_id)
                 if row["status"] == "running":
                     raise RequestError(HTTPStatus.CONFLICT, "A build is already running.")
-                if action == "build" or source != json.loads(row["source"]):
-                    build_id = (self.studio.spawn_build(owner, project_id, source, prompt)
+                previous_source = json.loads(row["source"])
+                acceptance_profile = (row["acceptance_profile"] or project_suite(prompt, source)
+                                      or project_suite("", previous_source))
+                if action == "build" or source != previous_source:
+                    build_id = (self.studio.spawn_build(owner, project_id, source, prompt, acceptance_profile)
                                 if action and self.studio.spawn_build else None)
                     db.execute("""UPDATE projects SET source=?, status=?, log='', summary='', activity='[]', wasm=NULL,
-                                wasm_hash=NULL, preview=NULL, build_id=?, updated_at=CURRENT_TIMESTAMP
+                                wasm_hash=NULL, preview=NULL, build_id=?, acceptance_profile=?, updated_at=CURRENT_TIMESTAMP
                                 WHERE id=? AND owner=?""",
-                               (json.dumps(source), "running" if action else "draft", build_id, project_id, owner))
+                               (json.dumps(source), "running" if action else "draft", build_id, acceptance_profile,
+                                project_id, owner))
             if action == "build" and self.studio.jobs is not None:
-                self.studio.jobs.submit(self.studio.build, owner, project_id, source, prompt)
+                self.studio.jobs.submit(self.studio.build, owner, project_id, source, prompt, acceptance_profile)
             self.write_json({"id": project_id}, HTTPStatus.ACCEPTED if action else HTTPStatus.OK)
             return
         raise RequestError(HTTPStatus.METHOD_NOT_ALLOWED, "Method unavailable for this workspace route.")

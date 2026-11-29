@@ -10,6 +10,8 @@ from threading import Lock
 
 import modal
 
+from acceptance_policy import BROWSER_ONLY, CROWDFUNDING, project_suite
+
 PROJECT = "/workspace/contract"
 WASM_PATH = "/tmp/stella-build/stella_starter.wasm"
 SOURCE_PATHS = (
@@ -36,6 +38,9 @@ sys.stdout.write(output.decode('utf-8', errors='replace'))
 """
 STARTER = Path(__file__).resolve().parent / "contracts" / "starter"
 TEMPLATE_ROOT = STARTER.parent / "templates"
+ACCEPTANCE_ROOT = Path(__file__).resolve().parent / "acceptance"
+ACCEPTANCE_WORK = "/tmp/stella-acceptance"
+ACCEPTANCE_TOOLS = "/opt/stella-acceptance"
 TEMPLATES = (
     {
         "id": "starter",
@@ -108,6 +113,13 @@ image = (
         f"cd {PROJECT} && cargo test --lib --locked --offline --no-run",
     )
 )
+acceptance_image = (
+    image.apt_install("chromium")
+    .run_commands(f"npm install --prefix {ACCEPTANCE_TOOLS} --no-audit --no-fund playwright-core@1.58.2")
+    .add_local_file(ACCEPTANCE_ROOT / "browser.cjs", f"{ACCEPTANCE_TOOLS}/browser.cjs", copy=True)
+    .add_local_file(ACCEPTANCE_ROOT / "crowdfunding.rs", f"{PROJECT}/tests/studio_acceptance.rs", copy=True)
+    .run_commands(f"cd {PROJECT} && cargo test --test studio_acceptance --locked --offline --no-run")
+)
 
 
 @dataclass(frozen=True)
@@ -123,6 +135,8 @@ class BuildResult:
     wasm: bytes | None = None
     preview: str | None = None
     frontend: Stage | None = None
+    acceptance_contract: Stage | None = None
+    acceptance_browser: Stage | None = None
 
     @property
     def wasm_sha256(self) -> str | None:
@@ -132,8 +146,9 @@ class BuildResult:
 class ContractRuntime:
     """One project's live sandbox. Keep this handle on the Studio server."""
 
-    def __init__(self, sandbox: modal.Sandbox) -> None:
+    def __init__(self, sandbox: modal.Sandbox, modal_app: modal.App = app) -> None:
         self._sandbox = sandbox
+        self._modal_app = modal_app
         self._lock = Lock()
 
     def read_source(self, path: str) -> str:
@@ -148,7 +163,8 @@ class ContractRuntime:
         with self._lock:
             self._sandbox.filesystem.write_text(source, self._source_path(path))
 
-    def build_and_test(self, report: Callable[[str], None] | None = None) -> BuildResult:
+    def build_and_test(self, report: Callable[[str], None] | None = None, *,
+                       acceptance_profile: str | None = None) -> BuildResult:
         with self._lock:
             if report:
                 report("Compiling smart contract")
@@ -189,10 +205,47 @@ class ContractRuntime:
                 f'<link rel="stylesheet" href="data:text/css;base64,{css}">'
                 f'{markup}<script src="data:application/javascript;base64,{script}"></script>'
             )
+            suite = acceptance_profile or project_suite("", {"src/lib.rs": files.read_text(f"{PROJECT}/src/lib.rs")})
 
             # Capture the bytes before native tests can modify sandbox files.
             tests = self._test_contract(report)
-            return BuildResult(build, tests, wasm if tests.exit_code == 0 else None, preview, frontend)
+            if tests.exit_code:
+                return BuildResult(build, tests, frontend=frontend)
+
+            contract_check, browser_check = self._acceptance(suite, wasm, preview, report)
+            passed = browser_check is not None and browser_check.exit_code == 0
+            return BuildResult(build, tests, wasm if passed else None, preview if passed else None, frontend,
+                               contract_check, browser_check)
+
+    def _acceptance(self, suite: str | None, wasm: bytes, preview: str,
+                    report: Callable[[str], None] | None) -> tuple[Stage | None, Stage | None]:
+        if report:
+            report("Preparing independent acceptance checks")
+        verifier = modal.Sandbox.create(
+            "sleep", "infinity", app=self._modal_app, image=acceptance_image, block_network=True,
+            cpu=(2, 2), memory=(3072, 3072), timeout=180, idle_timeout=60,
+        )
+        try:
+            files = verifier.filesystem
+            files.make_directory(ACCEPTANCE_WORK)
+            contract = None
+            if suite == CROWDFUNDING:
+                if report:
+                    report("Checking crowdfunding rules against compiled Wasm")
+                files.write_bytes(wasm, f"{ACCEPTANCE_WORK}/candidate.wasm")
+                contract = run_in_sandbox(verifier, "cargo", "test", "--test", "studio_acceptance", "--locked", "--offline",
+                                          timeout=60)
+                if contract.exit_code:
+                    return contract, None
+
+            if report:
+                report("Running independent browser checks")
+            files.write_text(preview, f"{ACCEPTANCE_WORK}/preview.html")
+            browser = run_in_sandbox(verifier, "node", f"{ACCEPTANCE_TOOLS}/browser.cjs", suite or BROWSER_ONLY,
+                                     f"{ACCEPTANCE_WORK}/preview.html", timeout=50)
+            return contract, browser
+        finally:
+            verifier.terminate()
 
     def test_contract(self, report: Callable[[str], None] | None = None) -> Stage:
         """Check a test-only repair before repeating the full verification."""
@@ -221,13 +274,17 @@ class ContractRuntime:
         return f"{PROJECT}/{path}"
 
     def _run(self, *args: str) -> Stage:
-        # Keep the root diagnostics as well as the end of the command output.
-        process = self._sandbox.exec(
-            "bash", "-o", "pipefail", "-c", 'capture="$1"; shift; "$@" 2>&1 | python -c "$capture"',
-            "stella-runner", CAPTURE_COMMAND_OUTPUT, *args, workdir=PROJECT, timeout=480,
-        )
-        log = process.stdout.read()
-        return Stage(process.wait(), log)
+        return run_in_sandbox(self._sandbox, *args, timeout=480)
+
+
+def run_in_sandbox(sandbox: modal.Sandbox, *args: str, timeout: int) -> Stage:
+    # Keep the root diagnostics as well as the end of the command output.
+    process = sandbox.exec(
+        "bash", "-o", "pipefail", "-c", 'capture="$1"; shift; "$@" 2>&1 | python -c "$capture"',
+        "stella-runner", CAPTURE_COMMAND_OUTPUT, *args, workdir=PROJECT, timeout=timeout,
+    )
+    log = process.stdout.read()
+    return Stage(process.wait(), log)
 
 
 class UserRuntimes:
@@ -260,7 +317,7 @@ class UserRuntimes:
                 timeout=1800,
                 idle_timeout=self._idle_timeout,
             )
-            runtime = ContractRuntime(sandbox)
+            runtime = ContractRuntime(sandbox, self._app)
             self._live[key] = runtime
             return runtime
 
@@ -288,7 +345,9 @@ def verify_templates() -> None:
                 runtime.replace_source(path, contents)
             result = runtime.build_and_test()
             if not result.wasm or not result.preview:
-                log = "\n".join(stage.log[-5000:] for stage in (result.build, result.frontend, result.tests) if stage)
+                log = "\n".join(stage.log[-5000:] for stage in (
+                    result.build, result.frontend, result.tests, result.acceptance_contract, result.acceptance_browser,
+                ) if stage)
                 raise RuntimeError(f"{template_id} failed:\n{log}")
             tests = re.search(r"(?m)^test result: ok\. [1-9]\d* passed;", result.tests.log)
             print(f"{template_id}: {tests.group()} Wasm SHA-256 {result.wasm_sha256}", flush=True)

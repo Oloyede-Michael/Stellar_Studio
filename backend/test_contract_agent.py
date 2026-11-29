@@ -8,6 +8,7 @@ from urllib.error import HTTPError
 
 from modal.exception import Error as ModalError
 
+from acceptance_policy import CROWDFUNDING, project_suite
 from contract_agent import AgentBuildError, ModelBadRequest, ModelEndpoint, build_contract, build_output, repair_context
 from contract_runtime import CAPTURE_COMMAND_OUTPUT, BuildResult, Stage, TEMPLATES, UserRuntimes, read_template
 
@@ -145,6 +146,33 @@ class AgentTests(unittest.TestCase):
         self.assertIn("preview/index.html, preview/app.js", remaining)
         self.assertEqual("script", result.sources["preview/app.js"])
         self.assertEqual(2, self.runtime.build_and_test.call_count)
+
+    def test_independent_browser_failure_returns_to_agent_for_repair(self):
+        broken = "const pledge = 10; pledge();"
+        fixed = "function pledge() {} pledge();"
+        failing = BuildResult(Stage(0, ""), tests=Stage(0, ""), acceptance_contract=Stage(0, ""),
+                              acceptance_browser=Stage(1, "Preview JavaScript failed: pledge is not a function"))
+        passing = BuildResult(Stage(0, ""), tests=Stage(0, ""), acceptance_contract=Stage(0, ""),
+                              acceptance_browser=Stage(0, ""), wasm=b"wasm")
+        self.runtime.build_and_test.side_effect = [failing, passing]
+        self.endpoint.next_message.side_effect = [
+            {"tool_calls": [tool("replace_source", {"path": "preview/app.js", "source": broken}, "write"),
+                            tool("build_and_test", {}, "verify")]},
+            {"tool_calls": [tool("edit_source", {"path": "preview/app.js", "old": broken, "new": fixed}, "fix"),
+                            tool("build_and_test", {}, "recheck")]},
+        ]
+        result = build_contract("Fix the preview controls.", self.runtime, self.endpoint,
+                                acceptance_profile=CROWDFUNDING)
+        self.assertIn("pledge is not a function", self.endpoint.next_message.call_args_list[1].args[0][1]["content"])
+        self.assertEqual(fixed, result.sources["preview/app.js"])
+        for call in self.runtime.build_and_test.call_args_list:
+            self.assertEqual(CROWDFUNDING, call.kwargs["acceptance_profile"])
+
+    def test_crowdfunding_suite_selected_from_request_or_existing_contract(self):
+        self.assertIsNone(project_suite("Build an account counter.", self.sources))
+        self.assertEqual(CROWDFUNDING, project_suite("Build LaunchJar.", self.sources))
+        self.sources["src/lib.rs"] = "fn create_campaign() {} fn pledge() {} fn claim_refund() {}"
+        self.assertEqual(CROWDFUNDING, project_suite("", self.sources))
 
     def test_app_preview_does_not_finish_before_contract_and_tests(self):
         self.endpoint.next_message.side_effect = [

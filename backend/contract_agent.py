@@ -14,6 +14,7 @@ from urllib.request import Request, urlopen
 
 from modal.exception import Error as ModalError
 
+from acceptance_policy import project_suite, suite_instructions
 from stellar_reference import DOC_TOPICS, read_stellar_docs
 from contract_runtime import SOURCE_PATHS, TEMPLATES, read_template
 
@@ -72,7 +73,7 @@ TOOL_DEFINITIONS = (
             "description": " ".join(f"{name}: {description}" for name, description in AGENT_TEMPLATES.items()),
         },
     }),
-    ("build_and_test", "Build the contract and run its tests. Returns actual logs.", {}),
+    ("build_and_test", "Build the project and run its tests and Studio-owned acceptance checks. Returns actual logs.", {}),
 )
 TOOLS = [
     {
@@ -108,7 +109,8 @@ SYSTEM_PROMPT = (
     "and be precise about what was implemented and tested. "
     "Add tests for the requested behavior and any contract authorization rules. "
     "Use the pinned dependencies already in the workspace. After all requested changes "
-    "are saved, call build_and_test. Complete the contract, requested behavior tests and any "
+    "are saved, call build_and_test, which also runs Studio-owned acceptance checks. "
+    "Fix acceptance failures in the project source. Complete the contract, requested behavior tests and any "
     "requested preview before reporting completion. Preview interactions model the contract locally. "
     "For a request to repair failing tests, run build_and_test first to reproduce the diagnostics. "
     "When a build fails, inspect its diagnostics and correct the source before retrying. "
@@ -229,7 +231,10 @@ def compact_diagnostics(log: str) -> str:
 
 
 def build_output(build: "BuildResult") -> dict:
-    for name, stage in (("contract build", build.build), ("preview build", build.frontend), ("contract test", build.tests)):
+    for name, stage in (
+        ("contract build", build.build), ("preview build", build.frontend), ("contract test", build.tests),
+        ("contract acceptance", build.acceptance_contract), ("browser acceptance", build.acceptance_browser),
+    ):
         if stage and stage.exit_code:
             return {"failed_stage": name, "exit_code": stage.exit_code, "log": compact_diagnostics(stage.log)}
     return {"wasm_sha256": build.wasm_sha256}
@@ -267,7 +272,7 @@ def repair_context(diagnostics: dict, sources: dict[str, str]) -> str:
 
 def build_contract(
     prompt: str, runtime: "ContractRuntime", endpoint: ModelEndpoint,
-    report: Callable[[str], None] | None = None,
+    report: Callable[[str], None] | None = None, *, acceptance_profile: str | None = None,
 ) -> AgentResult:
     def announce(label: str) -> None:
         if report:
@@ -277,7 +282,8 @@ def build_contract(
     if not prompt:
         raise ValueError("Describe the contract to build.")
     initial = {path: runtime.read_source(path) for path in SOURCE_PATHS}
-    for template in TEMPLATES:
+    acceptance_profile = acceptance_profile or project_suite(prompt, initial)
+    for template in TEMPLATES if acceptance_profile is None else ():
         if prompt == template["prompt"] and initial == read_template(template["id"]):
             announce(f"Verifying the {template['name']} template")
             build = runtime.build_and_test(report)
@@ -324,6 +330,8 @@ def build_contract(
         )
         if len(contract) <= 6000 and not diagnostics:
             state += f"\n\nCurrent src/lib.rs:\n{contract}"
+        if acceptance := suite_instructions(acceptance_profile):
+            state += f"\n\n{acceptance}"
         if diagnostics:
             state += f"\n\nLatest {diagnostics['failed_stage']} diagnostics:\n{diagnostics['log']}"
             context = repair_context(diagnostics, sources)
@@ -342,7 +350,7 @@ def build_contract(
                 {"role": "user", "content": prompt + "\n\n" + state}]
 
     def verify() -> "BuildResult":
-        nonlocal last_build, checked_sources, diagnostics, repeated_failure
+        nonlocal last_build, checked_sources, diagnostics, repeated_failure, acceptance_profile
         changed = {path for path in sources if sources[path] != checked_sources[path]}
         result = None
         if last_build and diagnostics.get("failed_stage") == "contract test" and changed == {"src/test.rs"}:
@@ -350,7 +358,8 @@ def build_contract(
             if tests.exit_code:
                 result = replace(last_build, tests=tests)
         if result is None:
-            result = runtime.build_and_test(report)
+            acceptance_profile = acceptance_profile or project_suite("", sources)
+            result = runtime.build_and_test(report, acceptance_profile=acceptance_profile)
         last_build, checked_sources = result, sources.copy()
         output = build_output(result)
         if stage := output.get("failed_stage"):

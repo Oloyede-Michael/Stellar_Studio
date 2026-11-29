@@ -91,6 +91,12 @@ Instantiate one `UserRuntimes` registry per backend process using a running or d
 
 The controller adds the relevant source lines and a verified SDK example to diagnostics when available. It reruns Rust tests first for changes limited to a failing test file. Passing a narrow test run still requires full workspace verification before export. If a requested app still has the untouched starter preview or tests, the agent continues working. Progress can extend past the old fixed turn count. The controller leaves time to return the current draft and diagnostic log before Modal's worker timeout.
 
+### Independent acceptance checks
+
+Every build checks that its bundled preview starts in Chromium under the same iframe policy as Studio. Crowdfunding projects also run Studio-owned contract and browser checks. The contract checks load the compiled Wasm and verify authorization, deadlines, token movements, payout, and one-time refunds. The browser checks use simulated wallets and exercise campaign creation, pledging, collection, and refunds.
+
+Studio runs the checks in a separate offline Modal sandbox and supplies only the bundled preview and compiled Wasm. Generated files and tests cannot overwrite the test harness through the workspace. The Build log shows acceptance failures and the agent can repair them. A failed check withholds the verified Wasm and preview. The crowdfunding suite stays with the project across later manual builds and agent edits.
+
 Each active user/project pair has its own writable Modal Sandbox. Hosted builds keep their sandbox open during inference and close it when the build ends, with a 30-minute maximum lifetime. The shared image includes precompiled Rust dependencies for Wasm builds and native tests. Sandboxes rebuild and test the project's source with outbound networking blocked. The starter supports edits to `src/lib.rs`, `src/test.rs`, and the HTML, CSS and JavaScript files in `preview/`. Studio restores those files from its SQLite project store on each build.
 
 ## Deploy a build
