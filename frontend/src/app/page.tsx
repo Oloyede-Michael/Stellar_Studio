@@ -203,10 +203,10 @@ export default function EntryPage() {
         className="pointer-events-none absolute inset-0 grid-pattern opacity-60"
       />
 
-      <header className="relative z-20 mx-auto flex h-[72px] w-full max-w-6xl items-center justify-between px-4 sm:px-6">
+      <header className="relative z-20 mx-auto flex h-18 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
         <div className="flex items-center gap-3 sm:gap-4">
           <BrandLogo size={18} />
-          <div className="hidden items-center gap-2 rounded-full border border-white/10 bg-white/[0.03] px-2.5 py-0.5 text-xs text-neutral-300 sm:flex">
+          <div className="hidden items-center gap-2 rounded-full border border-white/10 bg-white/3 px-2.5 py-0.5 text-xs text-neutral-300 sm:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]" />
             <span className="font-mono text-[11px] text-neutral-300">Testnet Live</span>
           </div>
@@ -252,11 +252,11 @@ export default function EntryPage() {
                     aria-label={`${label} information`}
                     className="absolute left-1/2 top-full z-30 w-[min(320px,calc(100vw-2rem))] -translate-x-1/2 pt-4"
                   >
-                    <div className="rounded-xl border border-white/[0.1] bg-[#0b0b0d]/95 p-2 shadow-[0_20px_70px_rgba(0,0,0,0.65)] backdrop-blur-xl">
+                    <div className="rounded-xl border border-white/10 bg-[#0b0b0d]/95 p-2 shadow-[0_20px_70px_rgba(0,0,0,0.65)] backdrop-blur-xl">
                       {items.map((item) => (
                         <div
                           key={item.title}
-                          className="rounded-lg px-3 py-2.5 transition-colors hover:bg-white/[0.04]"
+                          className="rounded-lg px-3 py-2.5 transition-colors hover:bg-white/4"
                         >
                           <p className="text-[13px] font-medium text-neutral-200">{item.title}</p>
                           <p className="mt-1 text-xs leading-5 text-neutral-500">
@@ -302,7 +302,7 @@ export default function EntryPage() {
           )}
           <button
             onClick={openWorkspace}
-            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/[0.12] bg-white/[0.08] px-3.5 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:bg-white/[0.14] sm:h-10 sm:px-4 sm:text-[13px]"
+            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3.5 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:bg-white/[0.14] sm:h-10 sm:px-4 sm:text-[13px]"
           >
             Get started
             <ArrowRight className="h-3 w-3 opacity-70" />
@@ -323,7 +323,7 @@ export default function EntryPage() {
           </div>
 
           <div className="relative mx-auto flex max-w-4xl flex-col items-center text-center">
-            <div className="hero-enter mb-7 inline-flex items-center gap-2 rounded-full border border-white/[0.1] bg-[#090909]/80 px-3 py-1.5 text-xs text-neutral-400 shadow-[0_0_30px_rgba(255,255,255,0.04)] backdrop-blur">
+            <div className="hero-enter mb-7 inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#090909]/80 px-3 py-1.5 text-xs text-neutral-400 shadow-[0_0_30px_rgba(255,255,255,0.04)] backdrop-blur">
               <Sparkles className="h-3.5 w-3.5 text-violet-300" />
               <span className="font-mono text-[11px] text-neutral-300">THE STELLAR APP STUDIO</span>
               <span className="h-3 w-px bg-white/10" />
@@ -351,7 +351,7 @@ export default function EntryPage() {
               </button>
               <a
                 href="#how-it-works"
-                className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/[0.04] px-5 text-sm font-medium text-neutral-200 transition-colors hover:bg-white/[0.08]"
+                className="inline-flex h-12 items-center justify-center gap-2 rounded-lg border border-white/10 bg-white/4 px-5 text-sm font-medium text-neutral-200 transition-colors hover:bg-white/8"
               >
                 See how it works
                 <ArrowDown className="h-3.5 w-3.5 text-neutral-400" />
@@ -376,21 +376,21 @@ export default function EntryPage() {
 
           <div className="hero-enter hero-enter-delay-three relative mx-auto mt-16 max-w-5xl sm:mt-20">
             <div aria-hidden="true" className="preview-glow" />
-            <div className="product-preview relative overflow-hidden rounded-xl border border-white/[0.12] bg-[#080808] shadow-[0_30px_120px_rgba(0,0,0,0.7)]">
-              <div className="flex h-11 items-center gap-2 border-b border-white/[0.08] bg-[#0b0b0b] px-4">
+            <div className="product-preview relative overflow-hidden rounded-xl border border-white/12 bg-[#080808] shadow-[0_30px_120px_rgba(0,0,0,0.7)]">
+              <div className="flex h-11 items-center gap-2 border-b border-white/8 bg-[#0b0b0b] px-4">
                 <span className="h-2 w-2 rounded-full bg-white/15" />
                 <span className="h-2 w-2 rounded-full bg-white/15" />
                 <span className="h-2 w-2 rounded-full bg-white/15" />
-                <div className="mx-auto flex h-6 w-52 items-center justify-center rounded-md border border-white/[0.06] bg-black/40 font-mono text-[9px] text-neutral-600 sm:w-64">
+                <div className="mx-auto flex h-6 w-52 items-center justify-center rounded-md border border-white/6 bg-black/40 font-mono text-[9px] text-neutral-600 sm:w-64">
                   studio.stellar.app / untitled-project
                 </div>
-                <span className="hidden rounded-md border border-emerald-400/20 bg-emerald-400/[0.08] px-2 py-1 font-mono text-[9px] text-emerald-300 sm:inline-flex">
+                <span className="hidden rounded-md border border-emerald-400/20 bg-emerald-400/8 px-2 py-1 font-mono text-[9px] text-emerald-300 sm:inline-flex">
                   TESTNET
                 </span>
               </div>
 
-              <div className="grid min-h-[300px] md:grid-cols-[1fr_1.2fr]">
-                <div className="border-b border-white/[0.08] p-5 sm:p-7 md:border-b-0 md:border-r">
+              <div className="grid min-h-75 md:grid-cols-[1fr_1.2fr]">
+                <div className="border-b border-white/8 p-5 sm:p-7 md:border-b-0 md:border-r">
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-neutral-500">
                       Your prompt
@@ -401,7 +401,7 @@ export default function EntryPage() {
                     “Build a simple community fund where members can contribute and see the total raised.”
                   </p>
                   <div className="mt-6 flex items-center gap-2 border-t border-white/[0.07] pt-4">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-md border border-violet-300/15 bg-violet-300/[0.08]">
+                    <div className="flex h-7 w-7 items-center justify-center rounded-md border border-violet-300/15 bg-violet-300/8">
                       <Sparkles className="h-3.5 w-3.5 text-violet-200" />
                     </div>
                     <div>
@@ -427,17 +427,17 @@ export default function EntryPage() {
                     </span>
                   </div>
 
-                  <div className="preview-app-card mx-auto mt-5 max-w-sm rounded-lg border border-white/[0.1] bg-[#0b0b0b] p-4 sm:p-5">
+                  <div className="preview-app-card mx-auto mt-5 max-w-sm rounded-lg border border-white/10 bg-[#0b0b0b] p-4 sm:p-5">
                     <div className="flex items-center justify-between">
                       <div>
                         <p className="text-xs font-medium text-neutral-200">Community fund</p>
                         <p className="mt-1 text-[10px] text-neutral-500">A little goes a long way.</p>
                       </div>
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-violet-300/15 bg-violet-300/[0.08]">
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-violet-300/15 bg-violet-300/8">
                         <Layers3 className="h-4 w-4 text-violet-200" />
                       </div>
                     </div>
-                    <div className="mt-5 rounded-md border border-white/[0.07] bg-white/[0.02] p-3">
+                    <div className="mt-5 rounded-md border border-white/[0.07] bg-white/2 p-3">
                       <div className="flex items-end justify-between">
                         <span className="text-[10px] text-neutral-500">Total contributed</span>
                         <span className="font-mono text-[10px] text-violet-200">XLM</span>
@@ -447,7 +447,7 @@ export default function EntryPage() {
                         <span className="text-[10px] text-neutral-600">from 18 members</span>
                       </div>
                       <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/[0.07]">
-                        <div className="preview-progress h-full w-[62%] rounded-full bg-gradient-to-r from-violet-400 to-indigo-300" />
+                        <div className="preview-progress h-full w-[62%] rounded-full bg-linear-to-r from-violet-400 to-indigo-300" />
                       </div>
                     </div>
                     <div className="mt-3 flex items-center justify-between">
@@ -465,7 +465,7 @@ export default function EntryPage() {
                 </div>
               </div>
 
-              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/[0.08] bg-[#090909] px-4 py-2.5 sm:px-6">
+              <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/8 bg-[#090909] px-4 py-2.5 sm:px-6">
                 <span className="font-mono text-[9px] text-neutral-600">SOROBAN CONTRACT · SIMULATION READY</span>
                 <span className="inline-flex items-center gap-1.5 font-mono text-[9px] text-neutral-500">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
@@ -534,7 +534,7 @@ export default function EntryPage() {
 
         <section
           id="features"
-          className="relative border-y border-white/[0.07] bg-white/[0.015] px-4 py-20 sm:px-6 sm:py-28"
+          className="relative border-y border-white/[0.07] bg-white/1.5 px-4 py-20 sm:px-6 sm:py-28"
         >
           <div className="mx-auto max-w-6xl">
             <div className="max-w-2xl">
@@ -556,7 +556,7 @@ export default function EntryPage() {
                   className={`feature-card feature-card-${index + 1} spotlight-card rounded-xl p-6 sm:p-7`}
                 >
                   <div className="flex items-center justify-between">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/[0.09] bg-white/[0.03]">
+                    <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/9 bg-white/3">
                       <Icon className="h-4 w-4 text-violet-200" />
                     </div>
                     <span className="font-mono text-[10px] tracking-[0.16em] text-neutral-600">
@@ -591,7 +591,7 @@ export default function EntryPage() {
 
             <div className="mt-12 grid gap-4 md:grid-cols-3">
               {steps.map(({ number, icon: Icon, title, description }) => (
-                <article key={number} className="workflow-card relative rounded-xl border border-white/[0.08] bg-[#080808] p-6 sm:p-7">
+                <article key={number} className="workflow-card relative rounded-xl border border-white/8 bg-[#080808] p-6 sm:p-7">
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-xs tracking-[0.12em] text-neutral-600">{number}</span>
                     <Icon className="h-4 w-4 text-neutral-500" />
@@ -613,10 +613,10 @@ export default function EntryPage() {
 
         {/* Final call to action */}
         <section className="px-4 pb-20 sm:px-6 sm:pb-28">
-          <div className="final-cta relative mx-auto max-w-6xl overflow-hidden rounded-2xl border border-white/[0.1] px-6 py-14 text-center sm:px-12 sm:py-20">
+          <div className="final-cta relative mx-auto max-w-6xl overflow-hidden rounded-2xl border border-white/10 px-6 py-14 text-center sm:px-12 sm:py-20">
             <div aria-hidden="true" className="final-cta-glow" />
             <div className="relative">
-              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-white/[0.1] bg-white/[0.04]">
+              <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/4">
                 <Sparkles className="h-5 w-5 text-violet-200" />
               </div>
               <h2 className="mx-auto mt-6 max-w-2xl text-3xl font-medium tracking-[-0.04em] text-white sm:text-5xl">
@@ -654,7 +654,7 @@ export default function EntryPage() {
                 Stellar Studio
               </span>
             </div>
-            <p className="mt-4 max-w-[260px] text-[13px] leading-6 text-neutral-400">
+            <p className="mt-4 max-w-65 text-[13px] leading-6 text-neutral-400">
               Stellar Studio is the AI-powered builder that helps you turn your ideas into real onchain apps.
               Describe what you want in natural language, then create, preview, and deploy on Stellar.
             </p>
@@ -689,7 +689,7 @@ export default function EntryPage() {
 
           {/* Product column */}
           <div className="space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.1em] text-neutral-300">Product</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-widest text-neutral-300">Product</h3>
             <a href="#features" className="block text-[13px]">Features</a>
             <a href="#" className="block text-[13px]">AI Builder</a>
             <a href="#" className="block text-[13px]">Simulation</a>
@@ -701,7 +701,7 @@ export default function EntryPage() {
 
           {/* Resources column */}
           <div className="space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.1em] text-neutral-300">Resources</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-widest text-neutral-300">Resources</h3>
             <a href="#" className="block text-[13px]">Templates</a>
             <a href="#" className="block text-[13px]">Gallery</a>
             <a href="#" className="block text-[13px]">Documentation</a>
@@ -713,7 +713,7 @@ export default function EntryPage() {
 
           {/* Company column */}
           <div className="space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.1em] text-neutral-300">Company</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-widest text-neutral-300">Company</h3>
             <a href="#" className="block text-[13px]">About</a>
             <a href="#" className="block text-[13px]">Careers</a>
             <a href="#" className="block text-[13px]">Newsroom</a>
@@ -724,7 +724,7 @@ export default function EntryPage() {
 
           {/* Legal column */}
           <div className="space-y-3">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.1em] text-neutral-300">Legal</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-widest text-neutral-300">Legal</h3>
             <a href="#" className="block text-[13px]">Terms of service</a>
             <a href="#" className="block text-[13px]">Privacy policy</a>
             <a href="#" className="block text-[13px]">Pro agreement</a>
@@ -735,7 +735,7 @@ export default function EntryPage() {
         </div>
 
         {/* Bottom bar */}
-        <div className="border-t border-white/[0.08]">
+        <div className="border-t border-white/8">
           <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-6 py-5 text-[12px] text-neutral-500 sm:flex-row">
             <p>All rights reserved. Copyright © 2026 Stellar Studio, Inc.</p>
           </div>
