@@ -142,6 +142,18 @@ class AgentTests(unittest.TestCase):
         self.assertEqual("script", result.sources["preview/app.js"])
         self.assertEqual(2, self.runtime.build_and_test.call_count)
 
+    def test_app_preview_does_not_finish_before_contract_and_tests(self):
+        self.endpoint.next_message.side_effect = [
+            {"tool_calls": [tool("replace_source", {
+                "path": "preview/index.html", "source": "<main>LaunchJar</main>",
+            }, "markup"), tool("build_and_test", {}, "verify")]},
+            *([{}] * 10),
+        ]
+        with self.assertRaisesRegex(AgentBuildError, r"src/lib\.rs, src/test\.rs") as error:
+            build_contract("Build a crowdfunding dApp.", self.runtime, self.endpoint)
+        self.assertEqual("<main>LaunchJar</main>", error.exception.sources["preview/index.html"])
+        self.assertEqual(1, self.runtime.build_and_test.call_count)
+
     def test_rejected_context_returns_a_safe_user_facing_error(self):
         endpoint = ModelEndpoint("https://model.example/v1", "stella-studio-qwen")
         failure = HTTPError("https://model.example", 400, "Bad Request", {}, BytesIO(

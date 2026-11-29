@@ -22,17 +22,16 @@ MAX_STALLED_TURNS = 10
 MODEL_OUTPUT_TOKENS = 4096
 HISTORY_LIMIT_BYTES = 45_000
 SOURCE_PAGE_CHARS = 8_000
-PREVIEW_REQUEST = re.compile(
-    r"\b(?:build|create|add|generate|implement)\s+[^.\n]{0,80}"
-    r"\b(?:dapp|web app(?:lication)?|browser preview|web interface)\b", re.IGNORECASE,
-)
+APP_REQUEST = re.compile(r"\b(?:build|create|generate|implement)\s+[^.\n]{0,80}"
+                         r"\b(?:dapp|web app(?:lication)?)\b", re.IGNORECASE)
+PREVIEW_REQUEST = re.compile(r"\b(?:build|create|add|generate|implement)\s+[^.\n]{0,80}"
+                             r"\b(?:browser preview|web interface)\b", re.IGNORECASE)
 RUST_LOCATION = re.compile(r"\b(src/(?:lib|test)\.rs):(\d+):\d+")
 AUTH_LIFETIME_HINT = (
     "MockAuth and MockAuthInvoke borrow the addresses, invocation and sub-invocations. "
     "Do not return an auth tree that borrows locals or annotate it as 'static. "
     "Move the mock_auths call into the helper that constructs the tree and invoke the contract "
-    "there, or inline the tree at the invocation site. Keep explicit authorization checks. "
-    "Here is the nested transfer pattern from Studio's verified Loan requests tests:\n"
+    "there, or inline the tree at the invocation site. Keep explicit authorization checks."
 )
 
 if TYPE_CHECKING:
@@ -230,9 +229,10 @@ def repair_context(diagnostics: dict, sources: dict[str, str]) -> str:
             excerpts.append(f"Current {path} around line {line}:\n{excerpt}")
     if "MockAuth" in log and ("E0515" in log or "lifetime may not live long enough" in log):
         example = read_template("loan-requests")["src/test.rs"]
-        end = example.index(".disburse(&loan);") + len(".disburse(&loan);")
-        start = example.rindex("    client.mock_auths", 0, end)
-        excerpts.append(AUTH_LIFETIME_HINT + example[start:end])
+        transfer = re.search(r"(?ms)^    client\.mock_auths\(&\[MockAuth \{.*?\]\)\.disburse\(&loan\);", example)
+        excerpts.append(AUTH_LIFETIME_HINT)
+        if transfer:
+            excerpts.append("Nested transfer from Studio's verified Loan requests tests:\n" + transfer[0])
     if "E0599" in log and "`mint`" in log:
         excerpts.append("Mint test balances with StellarAssetClient. Use TokenClient for transfers and balances.")
     return "\n\n".join(excerpts)
@@ -260,7 +260,8 @@ def build_contract(
 
     starter = read_template("starter")
     untouched_starter = initial == starter
-    requested_preview = bool(PREVIEW_REQUEST.search(prompt))
+    requested_app = bool(APP_REQUEST.search(prompt))
+    requested_preview = requested_app or bool(PREVIEW_REQUEST.search(prompt))
     announce("Reviewing the Stellar Soroban guide")
     system = SYSTEM_PROMPT + "\n\nStellar contract reference\n\n" + read_stellar_docs(
         "soroban-contracts"
@@ -275,13 +276,16 @@ def build_contract(
     deadline = monotonic() + AGENT_TIME_LIMIT
 
     def missing_deliverables() -> str:
-        if not requested_preview or sources["src/lib.rs"] == starter["src/lib.rs"]:
+        if not requested_preview:
             return ""
-        missing_files = [path for path in ("src/test.rs", "preview/index.html", "preview/app.js")
+        expected = ["preview/index.html", "preview/app.js"]
+        if requested_app or sources["src/lib.rs"] != starter["src/lib.rs"]:
+            expected = ["src/lib.rs", "src/test.rs", *expected]
+        missing_files = [path for path in expected
                          if sources[path] == starter[path]]
         if missing_files:
             return ("Replace the remaining Digest registry starter content in " + ", ".join(missing_files)
-                    + " with tests or interactive preview behavior for the requested app.")
+                    + " with the requested contract behavior, tests, or browser interface.")
         return ""
 
     def fresh_context() -> list[dict]:
@@ -340,6 +344,7 @@ def build_contract(
     issue = ""
     summary = "Studio built and tested the updated project."
     seen_states = {tuple(sha256(value.encode()).digest() for value in sources.values())}
+    announce("Planning the project changes")
     while monotonic() < deadline and stalled_turns < MAX_STALLED_TURNS:
         can_use_template = untouched_starter and sources == initial
         think = repeated_failure > 1 or stalled_turns >= 3
@@ -375,6 +380,8 @@ def build_contract(
             issue = ("The model reached its output limit before returning a file edit." if truncated else
                      "The model returned no usable file-editing tool call.")
             stalled_turns += 1
+            if stalled_turns == 3:
+                announce("Changing approach to get the build moving")
             messages = fresh_context()
             messages[-1]["content"] += f"\n\n{issue} Return one small tool call at a time."
             continue
@@ -468,6 +475,8 @@ def build_contract(
 
     reason = ("The workspace reached its build time limit." if monotonic() >= deadline else
               (issue or "The agent could not make further progress after changing its repair approach."))
+    if remaining := missing_deliverables():
+        reason += f" {remaining}"
     if sources != initial:
         reason += " Your latest draft was saved. Run Generate and test again to continue from it."
     raise AgentBuildError(reason, sources, last_build)
