@@ -61,9 +61,6 @@
   .studio-grid {
     grid-template-columns: 174px minmax(0, 1fr);
   }
-  .studio-content {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 720px) {

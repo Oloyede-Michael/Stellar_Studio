@@ -8,6 +8,7 @@ export type ProjectSummary = {
 export type Project = ProjectSummary & {
   source: Record<string, string>;
   log: string;
+  activity?: string[];
   summary: string;
   preview: string | null;
   wasm_hash: string | null;

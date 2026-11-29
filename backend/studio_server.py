@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import logging
 import re
 import secrets
 import sqlite3
@@ -23,6 +24,7 @@ from contract_runtime import MAX_SOURCE_BYTES, SOURCE_PATHS, TEMPLATES, UserRunt
 ROOT = Path(__file__).resolve().parent
 COOKIE = "stella_workspace"
 PROJECT_ROUTE = re.compile(r"/projects/([0-9a-f]{32})(?:/(build|wasm))?\Z")
+LOGGER = logging.getLogger(__name__)
 
 
 class RequestError(Exception):
@@ -32,12 +34,14 @@ class RequestError(Exception):
 
 
 class Studio:
-    def __init__(self, database: Path, *, spawn_build=None, fetch_build=None, checkpoint=None) -> None:
+    def __init__(self, database: Path, *, spawn_build=None, fetch_build=None,
+                 fetch_activity=None, checkpoint=None) -> None:
         self.database = database
         self.database.parent.mkdir(parents=True, exist_ok=True)
         self.templates = {template["id"]: read_template(template["id"]) for template in TEMPLATES}
         self.spawn_build = spawn_build
         self.fetch_build = fetch_build
+        self.fetch_activity = fetch_activity
         self.checkpoint = checkpoint
         self.write_lock = Lock()
         self.jobs = ThreadPoolExecutor(max_workers=2) if spawn_build is None else None
@@ -56,6 +60,8 @@ class Studio:
             columns = {row["name"] for row in db.execute("PRAGMA table_info(projects)")}
             if "build_id" not in columns:
                 db.execute("ALTER TABLE projects ADD COLUMN build_id TEXT")
+            if "activity" not in columns:
+                db.execute("ALTER TABLE projects ADD COLUMN activity TEXT NOT NULL DEFAULT '[]'")
             db.execute("""UPDATE projects SET status='failed', log='Build interrupted by a server restart.'
                           WHERE status='running' AND build_id IS NULL""")
 
@@ -75,7 +81,9 @@ class Studio:
 
     @staticmethod
     def project(db, owner: str, project_id: str, *, artifact: bool = False):
-        fields = "wasm" if artifact else "id, name, source, status, log, summary, wasm_hash, preview, updated_at, build_id"
+        fields = "wasm" if artifact else (
+            "id, name, source, status, log, summary, wasm_hash, preview, updated_at, build_id, activity"
+        )
         row = db.execute(f"SELECT {fields} FROM projects WHERE owner=? AND id=?", (owner, project_id)).fetchone()
         if row is None:
             raise RequestError(HTTPStatus.NOT_FOUND, "Project not found.")
@@ -87,19 +95,31 @@ class Studio:
                 if self.runtimes is None:
                     app = modal.App.lookup("stella-studio-workspaces", create_if_missing=True)
                     self.runtimes = UserRuntimes(app)
-            result = run_build(self.runtimes, owner, project_id, sources, prompt)
+            def publish(activity):
+                with self.db(write=True) as db:
+                    db.execute("UPDATE projects SET activity=? WHERE owner=? AND id=? AND status='running'",
+                               (json.dumps(activity), owner, project_id))
+            result = run_build(self.runtimes, owner, project_id, sources, prompt, publish)
         except Exception as error:
             result = failed_build(sources, error)
         self.record_build(owner, project_id, None, result)
 
     def record_build(self, owner, project_id, build_id, result):
-        sources, status, log, summary, wasm, wasm_hash, preview = result
+        sources, status, log, summary, wasm, wasm_hash, preview, *activity = result
         with self.db(write=True) as db:
             db.execute("""UPDATE projects SET source=?, status=?, log=?, summary=?, wasm=?, wasm_hash=?,
-                        preview=?, build_id=NULL, updated_at=CURRENT_TIMESTAMP
+                        preview=?, activity=COALESCE(?, activity), build_id=NULL, updated_at=CURRENT_TIMESTAMP
                         WHERE owner=? AND id=? AND status='running' AND build_id IS ?""",
                        (json.dumps(sources), status, log[-96000:], summary[:8000], wasm, wasm_hash,
-                        preview, owner, project_id, build_id))
+                        preview, json.dumps(activity[0]) if activity else None, owner, project_id, build_id))
+
+    def live_activity(self, build_id):
+        if build_id and self.fetch_activity:
+            try:
+                return self.fetch_activity(build_id) or []
+            except Exception:
+                LOGGER.warning("Live build activity is temporarily unavailable")
+        return []
 
     def reconcile_build(self, owner, project_id):
         if not self.fetch_build:
@@ -116,6 +136,8 @@ class Studio:
             return
         except Exception:
             result = failed_build(json.loads(row["source"]), "This build could not be recovered. Run it again.")
+        if len(result) == 7:
+            result = (*result, self.live_activity(row["build_id"]))
         self.record_build(owner, project_id, row["build_id"], result)
 
 
@@ -133,25 +155,41 @@ def build_log(build):
     )
 
 
-def run_build(runtimes, owner, project_id, sources, prompt):
+def run_build(runtimes, owner, project_id, sources, prompt, publish=None):
+    activity = []
+
+    def report(label):
+        nonlocal publish
+        if activity and activity[-1] == label:
+            return
+        activity.append(label)
+        del activity[:-80]
+        if publish:
+            try:
+                publish(activity)
+            except Exception:
+                LOGGER.warning("Could not publish build activity")
+                publish = None
+
     try:
+        report("Preparing your workspace")
         runtime = runtimes.open(user_id=owner, project_id=project_id)
         for path, contents in sources.items():
             runtime.replace_source(path, contents)
         summary = ""
         if prompt:
-            result = build_contract(prompt, runtime, ModelEndpoint.from_environment())
+            result = build_contract(prompt, runtime, ModelEndpoint.from_environment(), report)
             sources, summary, build = result.sources, result.summary, result.build
         else:
-            build = runtime.build_and_test()
+            build = runtime.build_and_test(report)
         status = "passed" if build.wasm is not None else "failed"
-        return sources, status, build_log(build), summary, build.wasm, build.wasm_sha256, build.preview
+        return sources, status, build_log(build), summary, build.wasm, build.wasm_sha256, build.preview, activity
     except AgentBuildError as error:
         diagnostics = build_log(error.last_build)
         log = f"{error}\n\nLast build attempt\n{diagnostics}" if diagnostics else str(error)
-        return error.sources, "failed", log, "", None, None, None
+        return error.sources, "failed", log, "", None, None, None, activity
     except Exception as error:
-        return failed_build(sources, error)
+        return (*failed_build(sources, error), activity)
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -264,7 +302,8 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if action is None:
                 data = dict(row)
-                del data["build_id"]
+                build_id = data.pop("build_id")
+                data["activity"] = self.studio.live_activity(build_id) or json.loads(data["activity"])
                 data["source"] = json.loads(data["source"])
                 self.write_json(data)
                 return
@@ -289,7 +328,7 @@ class Handler(BaseHTTPRequestHandler):
                 if action == "build" or source != json.loads(row["source"]):
                     build_id = (self.studio.spawn_build(owner, project_id, source, prompt)
                                 if action and self.studio.spawn_build else None)
-                    db.execute("""UPDATE projects SET source=?, status=?, log='', summary='', wasm=NULL,
+                    db.execute("""UPDATE projects SET source=?, status=?, log='', summary='', activity='[]', wasm=NULL,
                                 wasm_hash=NULL, preview=NULL, build_id=?, updated_at=CURRENT_TIMESTAMP
                                 WHERE id=? AND owner=?""",
                                (json.dumps(source), "running" if action else "draft", build_id, project_id, owner))

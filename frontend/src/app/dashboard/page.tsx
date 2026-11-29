@@ -60,6 +60,8 @@ export default function Dashboard() {
   const [error, setError] = useState("");
   const [showDeploy, setShowDeploy] = useState(false);
   const building = project?.status === "running";
+  const activity = project?.activity ?? [];
+  const buildSteps = building ? activity.slice(-8) : activity;
   const changed =
     project !== null &&
     Object.keys(source).some((path) => source[path] !== project.source[path]);
@@ -347,9 +349,9 @@ export default function Dashboard() {
               allowTools={allowTools}
             />
           ) : (
-            <>
+            <div className="mx-auto grid w-full max-w-280 gap-5 py-2.5 sm:gap-6 sm:py-4">
               {/* studio-heading */}
-              <div className="flex justify-between items-center gap-3 mb-4.75">
+              <div className="flex items-start justify-between gap-3">
                 <div>
                   <h1 ref={projectHeading} tabIndex={-1} className="text-[clamp(23px,3.5vw,37px)] font-[650] tracking-[-0.045em] wrap-anywhere focus-visible:outline-hidden">
                     {project.name}
@@ -368,107 +370,52 @@ export default function Dashboard() {
                 </span>
               </div>
 
-              {/* studio-content — responsive col breakpoint in globals.css */}
-              <div className="studio-content grid grid-cols-[minmax(238px,0.7fr)_minmax(0,1.4fr)] gap-3.75">
-                {/* studio-controls */}
-                <section className="min-w-0 border border-[#302739] rounded-xl bg-[#110e17] p-3.75 grid gap-3.75 content-start">
-                  {/* studio-controls form */}
-                  <form
-                    className="grid items-start gap-2.5"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      update("agent");
-                    }}
+              <section className="min-w-0 rounded-2xl border border-[#493857] bg-[#110e17]/95">
+                <form
+                  className="grid gap-2.5 p-3.5 sm:p-4.5"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    update("agent");
+                  }}
+                >
+                  <label
+                    className="flex items-center gap-2 px-1.5 text-sm font-semibold"
+                    htmlFor="studio-prompt"
                   >
-                    {/* studio-controls form label */}
-                    <label
-                      className="flex items-center gap-2 text-[14px] font-[650]"
-                      htmlFor="studio-prompt"
-                    >
-                      <Sparkles size={16} /> Build with AI
-                    </label>
-                    <Textarea
-                      className="w-full"
-                      id="studio-prompt"
-                      rows={4}
-                      placeholder="Describe a contract and the interface you want…"
-                      maxLength={8000}
-                      value={prompt}
-                      disabled={working || building}
-                      onChange={(event) => setPrompt(event.target.value)}
-                    />
+                    <Sparkles size={16} className="text-[#c9a8f3]" /> Build with AI
+                  </label>
+                  <Textarea
+                    className="min-h-22 w-full resize-y bg-transparent px-2.5 py-2.5 text-sm leading-relaxed sm:min-h-25"
+                    id="studio-prompt"
+                    rows={3}
+                    placeholder="Describe a contract and the interface you want…"
+                    maxLength={8000}
+                    value={prompt}
+                    disabled={working || building}
+                    onChange={(event) => setPrompt(event.target.value)}
+                  />
+                  <div className="flex flex-wrap items-center justify-end gap-2">
                     {!agentEnabled && (
-                      <p className="text-xs text-amber-300">
+                      <p className="mr-auto text-xs text-amber-300">
                         Set up a model endpoint to build with AI.
                       </p>
                     )}
                     <Button
+                      type="submit"
                       variant="primary"
-                      disabled={
-                        working || building || !agentEnabled || !prompt.trim()
-                      }
+                      className="min-h-9 px-4"
+                      disabled={working || building || !agentEnabled || !prompt.trim()}
                     >
-                      Generate and test
-                    </Button>
-                  </form>
-
-                  {/* studio-actions */}
-                  <div className="flex flex-wrap gap-1.75">
-                    <Button
-                      disabled={working || building || !changed}
-                      onClick={() => update("save")}
-                    >
-                      Save changes
-                    </Button>
-                    <Button
-                      disabled={working || building}
-                      onClick={() => update("build")}
-                    >
-                      <Play size={14} /> Build &amp; test
+                      <Sparkles size={14} aria-hidden="true" /> Generate and test
                     </Button>
                   </div>
+                </form>
+              </section>
 
-                  {project.summary && (
-                    <p className="whitespace-pre-wrap text-sm text-neutral-300">
-                      {project.summary}
-                    </p>
-                  )}
-
-                  {project.wasm_hash && !changed && (
-                    /* studio-artifact */
-                    <div className="border-t border-[#302739] pt-3.25 grid gap-2 justify-items-start">
-                      <h2 className="text-[13px] font-[650]">Verified Wasm</h2>
-                      <p
-                        className="max-w-full truncate font-mono text-xs text-neutral-400"
-                        title={project.wasm_hash}
-                      >
-                        {project.wasm_hash}
-                      </p>
-                      <Button asChild>
-                        <a
-                          href={`/studio-api/projects/${project.id}/wasm`}
-                          download="contract.wasm"
-                        >
-                          <Download size={14} /> Download
-                        </a>
-                      </Button>
-                      <Button
-                        aria-expanded={showDeploy}
-                        onClick={() => setShowDeploy((open) => !open)}
-                      >
-                        Deployment options
-                      </Button>
-                    </div>
-                  )}
-                </section>
-
-                {/* studio-output */}
-                <section className="min-w-0 border border-[#302739] rounded-xl bg-[#110e17]">
-                  {/* studio-tabs — aria-pressed active style in globals.css */}
-                  <nav
-                    aria-label="Workspace views"
-                    className="studio-tabs flex items-center gap-1.5 p-2.25 border-b border-[#302739]"
-                  >
+              {/* studio-output */}
+              <section className="min-w-0 border border-[#302739] rounded-xl bg-[#110e17]">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#302739] p-2.5">
+                  <nav aria-label="Workspace views" className="studio-tabs flex flex-wrap items-center gap-1.5">
                     {tabs.map(({ id, label, icon: Icon }) => (
                       <button
                         key={id}
@@ -476,98 +423,156 @@ export default function Dashboard() {
                         aria-pressed={tab === id}
                         onClick={() => setTab(id)}
                       >
-                        <Icon size={15} /> {label}
+                        <Icon size={15} aria-hidden="true" /> {label}
                       </button>
                     ))}
                   </nav>
+                  <div className="flex flex-wrap gap-2">
+                    <Button disabled={working || building || !changed} onClick={() => update("save")}>
+                      Save changes
+                    </Button>
+                    <Button disabled={working || building} onClick={() => update("build")}>
+                      <Play size={14} aria-hidden="true" /> Build &amp; test
+                    </Button>
+                  </div>
+                </div>
 
-                  {tab === "code" && (
-                    <>
-                      {/* studio-file-bar */}
-                      <div className="flex items-center gap-1.5 px-3.25 py-2.25 border-b border-[#302739]">
-                        <FileCode2 size={16} />
-                        <select
-                          className="bg-[#171220] text-[#eee5f9] font-mono text-[13px] border-0"
-                          aria-label="Workspace file"
-                          value={file}
-                          onChange={(event) => setFile(event.target.value)}
-                        >
-                          {Object.keys(source).map((path) => (
-                            <option
-                              key={path}
-                              className="bg-[#171220] text-[#eee5f9]"
-                            >
-                              {path}
-                            </option>
-                          ))}
-                        </select>
-                        {changed && (
-                          <span className="text-xs text-amber-300">
-                            Unsaved
-                          </span>
-                        )}
-                      </div>
-                      {/* studio-editor */}
-                      <textarea
-                        className="w-full min-h-102.5 p-3.5 bg-[#0e0c13] rounded-b-xl text-[#e8d9ff] font-mono text-[13px] leading-[1.55]"
-                        aria-label={`Edit ${file}`}
-                        spellCheck={false}
-                        value={source[file] ?? ""}
-                        disabled={working || building}
-                        onChange={(event) =>
-                          setSource({ ...source, [file]: event.target.value })
-                        }
-                      />
-                    </>
-                  )}
+                {tab === "code" && (
+                  <>
+                    {/* studio-file-bar */}
+                    <div className="flex items-center gap-1.5 px-3.25 py-2.25 border-b border-[#302739]">
+                      <FileCode2 size={16} />
+                      <select
+                        className="bg-[#171220] text-[#eee5f9] font-mono text-[13px] border-0"
+                        aria-label="Workspace file"
+                        value={file}
+                        onChange={(event) => setFile(event.target.value)}
+                      >
+                        {Object.keys(source).map((path) => (
+                          <option
+                            key={path}
+                            className="bg-[#171220] text-[#eee5f9]"
+                          >
+                            {path}
+                          </option>
+                        ))}
+                      </select>
+                      {changed && (
+                        <span className="text-xs text-amber-300">
+                          Unsaved
+                        </span>
+                      )}
+                    </div>
+                    {/* studio-editor */}
+                    <textarea
+                      className="w-full min-h-102.5 p-3.5 bg-[#0e0c13] rounded-b-xl text-[#e8d9ff] font-mono text-[13px] leading-[1.55]"
+                      aria-label={`Edit ${file}`}
+                      spellCheck={false}
+                      value={source[file] ?? ""}
+                      disabled={working || building}
+                      onChange={(event) =>
+                        setSource({ ...source, [file]: event.target.value })
+                      }
+                    />
+                  </>
+                )}
 
-                  {tab === "logs" && (
-                    /* studio-logs */
-                    <pre
-                      className="w-full min-h-102.5 p-3.5 bg-[#0e0c13] rounded-b-xl text-[#e8d9ff] font-mono text-[13px] leading-[1.55] whitespace-pre-wrap wrap-anywhere max-h-167.5 overflow-y-auto"
-                      aria-live="polite"
-                    >
-                      {building
-                        ? "The isolated Modal workspace is building your project. Results will appear here."
-                        : project.log ||
-                          "Build the project to see compiler and test output."}
-                    </pre>
-                  )}
-
-                  {tab === "preview" &&
-                    (project.preview ? (
-                      <>
-                        {changed && (
-                          /* studio-preview-note */
-                          <p className="px-2.5 py-1.5 text-[#ecd3a6] text-[12px]">
-                            Showing the last built preview. Build again to see
-                            your changes.
+                {tab === "logs" && (
+                  <div className="min-h-102.5 max-h-167.5 overflow-y-auto rounded-b-xl bg-[#0e0c13]">
+                    {(building || activity.length > 0) && (
+                      <section aria-label="Build activity" className="border-b border-[#302739] px-4 py-3.5">
+                        <h2 className="text-sm font-semibold">
+                          {building ? "Studio is building your project" : "Build activity"}
+                        </h2>
+                        {building && (
+                          <p className="sr-only" role="status">
+                            {activity.at(-1) ?? "Preparing your workspace"}
                           </p>
                         )}
-                        {/* studio-frame */}
-                        <iframe
-                          title="Generated application preview"
-                          sandbox="allow-scripts"
-                          referrerPolicy="no-referrer"
-                          className="block border-0 rounded-b-xl w-full h-110 bg-[#f3effa]"
-                          srcDoc={PREVIEW_HEADER + project.preview}
-                        />
-                      </>
-                    ) : (
-                      /* studio-empty (reused) */
-                      <div className="grid min-h-67.5 place-content-center justify-items-center gap-2.25 p-6 text-center">
-                        <Box size={26} className="text-[#b49add]" />
-                        <h2 className="text-[13px] font-[650]">
-                          Application preview
-                        </h2>
-                        <p className="text-[13px] text-[#b7aebf]">
-                          Run a build to preview the project&apos;s HTML, CSS
-                          and JavaScript here.
+                        <ol className="mt-2 grid gap-1.5 text-[13px] text-[#c9bdd5]">
+                          {(buildSteps.length ? buildSteps : ["Preparing your workspace"]).map(
+                            (label, index, events) => {
+                              const active = building && index === events.length - 1;
+                              return (
+                                <li key={`${label}-${index}`} aria-current={active ? "step" : undefined} className="flex items-start gap-2 aria-[current=step]:text-[#f1e4ff]">
+                                  <span aria-hidden="true" className="grid size-4 shrink-0 place-items-center">
+                                    <span className={active ? "studio-build-moon size-3.5" : "size-1.5 rounded-full bg-[#70617e]"} />
+                                  </span>
+                                  {label}
+                                </li>
+                              );
+                            },
+                          )}
+                        </ol>
+                      </section>
+                    )}
+                    {(project.log || !building) && (
+                      <pre className="p-3.5 font-mono text-[13px] leading-[1.55] whitespace-pre-wrap wrap-anywhere text-[#e8d9ff]">
+                        {project.log || "Build the project to see compiler and test output."}
+                      </pre>
+                    )}
+                  </div>
+                )}
+
+                {tab === "preview" &&
+                  (project.preview ? (
+                    <>
+                      {changed && (
+                        /* studio-preview-note */
+                        <p className="px-2.5 py-1.5 text-[#ecd3a6] text-[12px]">
+                          Showing the last built preview. Build again to see
+                          your changes.
                         </p>
-                      </div>
-                    ))}
+                      )}
+                      {/* studio-frame */}
+                      <iframe
+                        title="Generated application preview"
+                        sandbox="allow-scripts"
+                        referrerPolicy="no-referrer"
+                        className="block border-0 rounded-b-xl w-full h-110 bg-[#f3effa]"
+                        srcDoc={PREVIEW_HEADER + project.preview}
+                      />
+                    </>
+                  ) : (
+                    /* studio-empty (reused) */
+                    <div className="grid min-h-67.5 place-content-center justify-items-center gap-2.25 p-6 text-center">
+                      <Box size={26} className="text-[#b49add]" />
+                      <h2 className="text-[13px] font-[650]">
+                        Application preview
+                      </h2>
+                      <p className="text-[13px] text-[#b7aebf]">
+                        Run a build to preview the project&apos;s HTML, CSS
+                        and JavaScript here.
+                      </p>
+                    </div>
+                  ))}
+              </section>
+              {project.summary && (
+                <p className="whitespace-pre-wrap text-sm text-neutral-300">
+                  {project.summary}
+                </p>
+              )}
+
+              {project.wasm_hash && !changed && (
+                <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#302739] bg-[#110e17] p-3.5">
+                  <div className="min-w-0 max-w-full">
+                    <h2 className="text-[13px] font-semibold">Verified Wasm</h2>
+                    <p className="truncate font-mono text-xs text-neutral-400" title={project.wasm_hash}>
+                      {project.wasm_hash}
+                    </p>
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    <Button asChild>
+                      <a href={`/studio-api/projects/${project.id}/wasm`} download="contract.wasm">
+                        <Download size={14} aria-hidden="true" /> Download
+                      </a>
+                    </Button>
+                    <Button aria-expanded={showDeploy} onClick={() => setShowDeploy((open) => !open)}>
+                      Deployment options
+                    </Button>
+                  </div>
                 </section>
-              </div>
+              )}
 
               {showDeploy && project.wasm_hash && !changed && (
                 <ContractDeployment
@@ -576,7 +581,7 @@ export default function Dashboard() {
                   artifactHash={project.wasm_hash}
                 />
               )}
-            </>
+            </div>
           )}
         </main>
       </div>

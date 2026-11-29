@@ -2,6 +2,7 @@
 
 import json
 import os
+from collections.abc import Callable
 from dataclasses import dataclass
 from time import monotonic, sleep
 from typing import TYPE_CHECKING
@@ -16,6 +17,8 @@ MODEL_REQUEST_DEADLINE = 360
 MAX_AGENT_TURNS = 18
 MAX_EMPTY_TURNS = 3
 MODEL_OUTPUT_TOKENS = 4096
+HISTORY_LIMIT_BYTES = 45_000
+SOURCE_PAGE_CHARS = 8_000
 
 if TYPE_CHECKING:
     from contract_runtime import BuildResult, ContractRuntime
@@ -31,7 +34,10 @@ TOOL_DEFINITIONS = (
             "description": ". ".join(f"{topic}: {scope}" for topic, scope in DOC_TOPICS.items()),
         },
     }),
-    ("read_source", "Read a contract or frontend source file.", {"path": FILE_PARAMETER}),
+    ("read_source", "Read a source file page. Use next_offset to read any remaining text.", {
+        "path": FILE_PARAMETER,
+        "offset": {"type": "integer", "minimum": 0, "description": "Character offset, defaults to zero."},
+    }),
     ("replace_source", "Replace a contract or frontend source file in this project.", {
         "path": FILE_PARAMETER,
         "source": {"type": "string", "description": "Complete contents of the file."},
@@ -59,7 +65,7 @@ TOOLS = [
             "parameters": {
                 "type": "object",
                 "properties": properties,
-                "required": list(properties),
+            "required": [key for key in properties if key != "offset"],
                 "additionalProperties": False,
             },
         },
@@ -85,10 +91,15 @@ SYSTEM_PROMPT = (
     "Add tests for the requested behavior and any contract authorization rules. "
     "Use the pinned dependencies already in the workspace. After all requested changes "
     "are saved, call build_and_test. A passing build completes the job. "
+    "For a request to repair failing tests, run build_and_test first to reproduce the diagnostics. "
     "When a build fails, inspect its diagnostics and correct the source before retrying. "
     "Apply your changes through tools. Deployment is a separate "
     "user action. You have no wallet or deployment tool."
 )
+
+
+class ModelBadRequest(RuntimeError):
+    """The inference server rejected this request before generating an answer."""
 
 
 @dataclass(frozen=True)
@@ -144,9 +155,20 @@ class ModelEndpoint:
                     choice = json.load(response)["choices"][0]
                     return {**choice["message"], "finish_reason": choice.get("finish_reason")}
             except HTTPError as error:
+                if error.code == 400:
+                    try:
+                        details = json.loads(error.read(16_384))
+                        reason = str(details).lower()
+                    except (ValueError, OSError):
+                        reason = ""
+                    finally:
+                        error.close()
+                    if "context length" in reason or "context window" in reason:
+                        raise ModelBadRequest("The model request exceeded its context window (HTTP 400).") from error
+                    raise ModelBadRequest("The model endpoint rejected the request (HTTP 400).") from error
+                error.close()
                 if error.code not in RETRYABLE_MODEL_STATUS:
                     raise RuntimeError(f"Model request failed with HTTP {error.code}.") from error
-                error.close()
             except (TimeoutError, URLError):
                 pass
             remaining = deadline - monotonic()
@@ -171,7 +193,7 @@ class AgentBuildError(RuntimeError):
 
 
 def build_output(build: "BuildResult") -> dict:
-    for name, stage in (("contract build", build.build), ("preview", build.frontend), ("tests", build.tests)):
+    for name, stage in (("contract build", build.build), ("preview build", build.frontend), ("contract test", build.tests)):
         if stage and stage.exit_code:
             return {"failed_stage": name, "exit_code": stage.exit_code, "log": stage.log[-6500:]}
     return {"wasm_sha256": build.wasm_sha256}
@@ -179,38 +201,54 @@ def build_output(build: "BuildResult") -> dict:
 
 def build_contract(
     prompt: str, runtime: "ContractRuntime", endpoint: ModelEndpoint,
+    report: Callable[[str], None] | None = None,
 ) -> AgentResult:
+    def announce(label: str) -> None:
+        if report:
+            report(label)
+
     prompt = prompt.strip()
     if not prompt:
         raise ValueError("Describe the contract to build.")
     initial = {path: runtime.read_source(path) for path in SOURCE_PATHS}
     for template in TEMPLATES:
         if prompt == template["prompt"] and initial == read_template(template["id"]):
-            build = runtime.build_and_test()
+            announce(f"Verifying the {template['name']} template")
+            build = runtime.build_and_test(report)
             if build.wasm is None:
                 raise AgentBuildError("The template failed workspace verification.", initial, build)
             return AgentResult(f"Built and tested the {template['name']} template.", build, initial)
 
     untouched_starter = initial == read_template("starter")
-    contract = initial["src/lib.rs"]
-    project_context = (
-        f"\n\nCurrent src/lib.rs:\n{contract}"
-        if len(contract) <= 6000
-        else "\n\nUse read_source to load the existing src/lib.rs before editing it."
+    announce("Reviewing the Stellar Soroban guide")
+    system = SYSTEM_PROMPT + "\n\nStellar contract reference\n\n" + read_stellar_docs(
+        "soroban-contracts"
     )
-    messages = [
-        {
-            "role": "system",
-            "content": SYSTEM_PROMPT + (
-                "\nThis project is an untouched Digest registry starter."
-                if untouched_starter else "\nThis project has its own source. Work on those files."
-            ) + "\n\nStellar contract reference\n\n"
-            + read_stellar_docs("soroban-contracts"),
-        },
-        {"role": "user", "content": prompt + project_context},
-    ]
     sources = initial.copy()
     build = last_build = None
+
+    def fresh_context() -> list[dict]:
+        contract = sources["src/lib.rs"]
+        state = (
+            "This project is an untouched Digest registry starter."
+            if untouched_starter and sources == initial else
+            "Continue from the saved project files. Read the affected file before editing."
+        )
+        if len(contract) <= 6000:
+            state += f"\n\nCurrent src/lib.rs:\n{contract}"
+        if build and not build.wasm:
+            state += "\n\nFix the latest diagnostics before building again:\n" + json.dumps(build_output(build))
+        return [{"role": "system", "content": system},
+                {"role": "user", "content": prompt + "\n\n" + state}]
+
+    def verify() -> "BuildResult":
+        result = runtime.build_and_test(report)
+        if result.wasm is None:
+            stage = build_output(result).get("failed_stage", "build")
+            announce(f"Reviewing {stage} errors")
+        return result
+
+    messages = fresh_context()
     empty_turns = 0
     max_tokens = MODEL_OUTPUT_TOKENS
     issue = ""
@@ -221,20 +259,35 @@ def build_contract(
         if empty_turns and (not can_use_template or empty_turns > 1):
             choice = {"type": "function", "function": {"name": "replace_source"}}
         try:
-            message = endpoint.next_message(messages, choice, max_tokens=max_tokens)
+            if len(json.dumps(messages, ensure_ascii=False).encode("utf-8")) > HISTORY_LIMIT_BYTES:
+                messages = fresh_context()
+            try:
+                message = endpoint.next_message(messages, choice, max_tokens=max_tokens)
+            except ModelBadRequest:
+                announce("Retrying with a fresh model context")
+                messages = fresh_context()
+                message = endpoint.next_message(messages, "required")
         except RuntimeError as error:
             raise AgentBuildError(str(error), sources, last_build) from error
         truncated = message.get("finish_reason") == "length"
         max_tokens = 8192 if truncated else MODEL_OUTPUT_TOKENS
-        calls = [
-            call for call in message.get("tool_calls") or []
-            if isinstance(call, dict) and isinstance(call.get("id"), str)
-            and isinstance(call.get("function"), dict)
-            and isinstance(call["function"].get("name"), str)
-        ]
+        calls = []
+        for call in message.get("tool_calls") or []:
+            try:
+                function = call["function"]
+                arguments = json.loads(function["arguments"])
+                if (not isinstance(arguments, dict) or not isinstance(call["id"], str)
+                        or not isinstance(function["name"], str)):
+                    continue
+                calls.append({
+                    "id": call["id"], "type": "function",
+                    "function": {"name": function["name"], "arguments": json.dumps(arguments)},
+                })
+            except (KeyError, TypeError, ValueError):
+                continue
         if not calls:
             if sources != initial and build is None:
-                build = last_build = runtime.build_and_test()
+                build = last_build = verify()
                 if build.wasm:
                     return AgentResult(summary, build, sources)
             issue = ("The model reached its output limit before returning a file edit." if truncated else
@@ -257,7 +310,8 @@ def build_contract(
 
         empty_turns = 0
         issue = ""
-        messages.append({"role": "assistant", "content": None, "tool_calls": calls})
+        previous_build = build
+        messages.append({"role": "assistant", "content": "", "tool_calls": calls})
         for call in calls:
             function = call["function"]
             name = function["name"]
@@ -266,8 +320,16 @@ def build_contract(
                 if name == "read_stellar_docs":
                     topic = arguments["topic"]
                     output = {"topic": topic, "reference": read_stellar_docs(topic)}
+                    announce(f"Reviewing Stellar guidance on {topic.replace('-', ' ')}")
                 elif name == "read_source":
-                    output = {"source": sources[arguments["path"]]}
+                    source = sources[arguments["path"]]
+                    offset = arguments.get("offset", 0)
+                    if type(offset) is not int or not 0 <= offset <= len(source):
+                        raise ValueError("Choose a valid source offset.")
+                    end = offset + SOURCE_PAGE_CHARS
+                    output = {"source": source[offset:end]}
+                    if end < len(source):
+                        output["next_offset"] = end
                 elif name in ("replace_source", "edit_source"):
                     path = arguments["path"]
                     if name == "edit_source":
@@ -278,6 +340,10 @@ def build_contract(
                     else:
                         contents = arguments["source"]
                     if sources[path] != contents:
+                        announce({
+                            "src/lib.rs": "Writing smart contract",
+                            "src/test.rs": "Writing contract tests",
+                        }.get(path, "Updating browser preview"))
                         runtime.replace_source(path, contents)
                         sources[path] = contents
                         build = None
@@ -288,6 +354,7 @@ def build_contract(
                         raise ValueError("This project already has source to preserve. Edit it with replace_source.")
                     if template_id not in AGENT_TEMPLATES:
                         raise ValueError("Choose an available agent template.")
+                    announce("Applying a verified Stellar template")
                     for path, contents in read_template(template_id).items():
                         if sources[path] != contents:
                             runtime.replace_source(path, contents)
@@ -295,11 +362,11 @@ def build_contract(
                     build = None
                     output = {"template": template_id, "files": list(sources)}
                 elif name == "build_and_test":
-                    if sources == initial:
-                        output = {"error": "Apply the requested source changes with replace_source before testing."}
+                    if build is None:
+                        build = last_build = verify()
+                    if sources == initial and build.wasm:
+                        output = {"message": "The existing project passes. Apply the requested edits before finishing."}
                     else:
-                        if build is None:
-                            build = last_build = runtime.build_and_test()
                         output = build_output(build)
                 else:
                     output = {"error": "Unknown contract tool."}
@@ -310,12 +377,14 @@ def build_contract(
                 "tool_call_id": call["id"],
                 "content": json.dumps(output),
             })
-        if build and build.wasm:
+        if build and build.wasm and sources != initial:
             return AgentResult(summary, build, sources)
+        if build and not build.wasm and build is not previous_build:
+            messages = fresh_context()
 
     if sources != initial and build is None:
-        build = last_build = runtime.build_and_test()
-    if build and build.wasm:
+        build = last_build = verify()
+    if build and build.wasm and sources != initial:
         return AgentResult(summary, build, sources)
     message = (
         "The latest draft was saved. Fix the build log errors or describe the next change to the agent."

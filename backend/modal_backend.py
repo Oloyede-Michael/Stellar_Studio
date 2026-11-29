@@ -15,6 +15,7 @@ PORT = 8090
 STORE = Path("/studio-data")
 app = modal.App(APP_NAME)
 projects = modal.Volume.from_name("stella-studio-projects", create_if_missing=True)
+activity = modal.Dict.from_name("stella-studio-build-activity", create_if_missing=True)
 model_secret_name = os.environ.get("STELLA_MODEL_SECRET", "").strip()
 model_url_override = os.environ.get("STELLA_MODEL_URL_OVERRIDE", "").strip()
 model_secrets = [modal.Secret.from_name(model_secret_name)] if model_secret_name else []
@@ -37,8 +38,10 @@ def with_workspace_sources(base):
               max_containers=2, secrets=model_secrets)
 def build_workspace(owner, project_id, sources, prompt):
     runtimes = UserRuntimes(modal.App.lookup(APP_NAME))
+    build_id = modal.current_function_call_id()
     try:
-        return run_build(runtimes, owner, project_id, sources, prompt)
+        return run_build(runtimes, owner, project_id, sources, prompt,
+                         lambda events: activity.put(build_id, events))
     finally:
         runtimes.close(user_id=owner, project_id=project_id)
 
@@ -60,6 +63,6 @@ def fetch_build(build_id):
 @modal.web_server(PORT, label="stella-studio-api", startup_timeout=60, requires_proxy_auth=True)
 def workspace_api():
     Handler.studio = Studio(STORE / "studio.sqlite3", spawn_build=enqueue_build,
-                            fetch_build=fetch_build, checkpoint=projects.commit)
+                            fetch_build=fetch_build, fetch_activity=activity.get, checkpoint=projects.commit)
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     Thread(target=server.serve_forever, daemon=True).start()
