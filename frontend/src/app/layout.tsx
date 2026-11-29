@@ -15,7 +15,8 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Stellar Studio | Turn plain-English ideas into live Stellar apps",
-  description: "Autonomous no-code builder for Stellar & Soroban smart contracts with pre-transaction simulation.",
+  description:
+    "Autonomous no-code builder for Stellar & Soroban smart contracts with pre-transaction simulation.",
 };
 
 export default function RootLayout({

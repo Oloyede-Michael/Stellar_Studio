@@ -97,7 +97,7 @@ function FeatureCard({
     <div className="meet-card group relative overflow-hidden rounded-2xl border border-white/[0.07] bg-[#0a0a0a] p-0 transition-all duration-300 hover:border-violet-400/20 hover:shadow-[0_8px_40px_rgba(139,92,246,0.08)]">
       <div className="flex h-full flex-col">
         {/* Visual area */}
-        <div className="relative min-h-[180px] overflow-hidden sm:min-h-[200px]">
+        <div className="relative min-h-45 overflow-hidden sm:min-h-50">
           {variant === "tiers" && (
             <div className="flex h-full flex-col items-start justify-center gap-2 px-6 py-6">
               <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-neutral-500">
@@ -129,15 +129,15 @@ function FeatureCard({
                   <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-500/15">
                     <BrandIcon size={12} className="text-violet-300" />
                   </div>
-                  <div className="rounded-lg rounded-tl-none bg-white/[0.04] px-3 py-2 text-xs text-neutral-300">
+                  <div className="rounded-lg rounded-tl-none bg-white/4 px-3 py-2 text-xs text-neutral-300">
                     Great! Here&apos;s the plan…
                   </div>
                 </div>
                 <div className="flex items-start justify-end gap-2.5">
-                  <div className="rounded-lg rounded-tr-none bg-violet-500/[0.12] px-3 py-2 text-xs text-neutral-200">
+                  <div className="rounded-lg rounded-tr-none bg-violet-500/12 px-3 py-2 text-xs text-neutral-200">
                     I have an idea to create a savings pool.
                   </div>
-                  <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/[0.08]">
+                  <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/8">
                     <Fingerprint className="h-3 w-3 text-neutral-400" />
                   </div>
                 </div>
@@ -145,7 +145,7 @@ function FeatureCard({
                   <div className="mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-violet-500/15">
                     <BrandIcon size={12} className="text-violet-300" />
                   </div>
-                  <div className="rounded-lg rounded-tl-none bg-white/[0.04] px-3 py-2 text-xs text-neutral-300">
+                  <div className="rounded-lg rounded-tl-none bg-white/4 px-3 py-2 text-xs text-neutral-300">
                     Perfect! Let&apos;s create a project from here!
                   </div>
                 </div>
@@ -163,14 +163,14 @@ function FeatureCard({
               </h3>
               <p className="mt-1.5 text-xs text-neutral-500">{description}</p>
               <div className="mt-auto flex items-center gap-3 pt-4">
-                <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-white/[0.07] bg-gradient-to-br from-violet-900/20 to-transparent">
+                <div className="flex h-20 w-20 items-center justify-center rounded-lg border border-white/[0.07] bg-linear-to-br from-violet-900/20 to-transparent">
                   <Paintbrush className="h-7 w-7 text-violet-300/60" />
                 </div>
-                <div className="flex h-20 flex-1 items-center justify-center rounded-lg border border-white/[0.07] bg-gradient-to-br from-indigo-900/15 to-transparent">
+                <div className="flex h-20 flex-1 items-center justify-center rounded-lg border border-white/[0.07] bg-linear-to-br from-indigo-900/15 to-transparent">
                   <Code2 className="h-7 w-7 text-indigo-300/50" />
                 </div>
               </div>
-              <div className="mt-2 inline-flex items-center gap-1.5 self-start rounded-md border border-white/[0.07] bg-white/[0.03] px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-neutral-400 transition-colors hover:text-neutral-200">
+              <div className="mt-2 inline-flex items-center gap-1.5 self-start rounded-md border border-white/[0.07] bg-white/3 px-3 py-1.5 font-mono text-[10px] uppercase tracking-[0.14em] text-neutral-400 transition-colors hover:text-neutral-200">
                 Explore a new vibe
               </div>
             </div>
@@ -181,7 +181,7 @@ function FeatureCard({
               {/* Accent gradient */}
               <div
                 aria-hidden="true"
-                className="pointer-events-none absolute -right-8 -top-8 h-40 w-40 rounded-full bg-violet-500/[0.12] blur-[60px]"
+                className="pointer-events-none absolute -right-8 -top-8 h-40 w-40 rounded-full bg-violet-500/12 blur-[60px]"
               />
               <span className="relative font-mono text-[10px] uppercase tracking-[0.18em] text-neutral-500">
                 {eyebrow}
@@ -196,7 +196,7 @@ function FeatureCard({
                 {[ShieldCheck, MessageSquare, Layers3].map((Icon, i) => (
                   <div
                     key={i}
-                    className="flex h-14 items-center justify-center rounded-lg border border-white/[0.06] bg-white/[0.02]"
+                    className="flex h-14 items-center justify-center rounded-lg border border-white/6 bg-white/2"
                   >
                     <Icon className="h-5 w-5 text-violet-300/40" />
                   </div>
@@ -230,7 +230,7 @@ export function MeetStellarStudio() {
             className="text-3xl font-medium tracking-[-0.04em] text-white sm:text-4xl lg:text-5xl"
           >
             Meet{" "}
-            <span className="bg-gradient-to-r from-violet-300 to-violet-500 bg-clip-text text-transparent">
+            <span className="bg-linear-to-r from-violet-300 to-violet-500 bg-clip-text text-transparent">
               Stellar Studio
             </span>
           </h2>

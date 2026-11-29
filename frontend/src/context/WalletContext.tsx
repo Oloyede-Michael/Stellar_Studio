@@ -1,6 +1,14 @@
 "use client";
 
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { readWallet } from "@/services/walletKit";
 
 type Wallet = Awaited<ReturnType<typeof readWallet>>;
@@ -18,15 +26,24 @@ type Context = {
 const WalletContext = createContext<Context | null>(null);
 
 function walletError(failure: unknown, fallback: string) {
-  return failure && typeof failure === "object" && "message" in failure && typeof failure.message === "string"
+  return failure &&
+    typeof failure === "object" &&
+    "message" in failure &&
+    typeof failure.message === "string"
     ? failure.message
     : fallback;
 }
 
-async function signWithWallet(kind: "transaction" | "message", input: string, address: string) {
+async function signWithWallet(
+  kind: "transaction" | "message",
+  input: string,
+  address: string,
+) {
   try {
     const kit = await import("@/services/walletKit");
-    return await (kind === "transaction" ? kit.signTestnetTransaction(input, address) : kit.signTestnetMessage(input, address));
+    return await (kind === "transaction"
+      ? kit.signTestnetTransaction(input, address)
+      : kit.signTestnetMessage(input, address));
   } catch (failure) {
     throw new Error(walletError(failure, "The wallet could not sign."));
   }
@@ -72,7 +89,10 @@ export function WalletProvider({ children }: { children: ReactNode }) {
       await kit.StellarWalletsKit.authModal();
       setWallet(await kit.readWallet());
     } catch (failure) {
-      const message = walletError(failure, "The wallet could not be connected.");
+      const message = walletError(
+        failure,
+        "The wallet could not be connected.",
+      );
       if (message !== "The user closed the modal.") setError(message);
     } finally {
       changingWallet.current = false;
@@ -96,14 +116,25 @@ export function WalletProvider({ children }: { children: ReactNode }) {
     }
   }, []);
 
-  return <WalletContext.Provider value={{
-    walletAddress: wallet?.address ?? null,
-    walletName: wallet?.name ?? null,
-    onTestnet: wallet?.onTestnet ?? false,
-    isConnecting, error, connect, disconnect,
-    signTestnetTransaction: (xdr, address) => signWithWallet("transaction", xdr, address),
-    signTestnetMessage: (message, address) => signWithWallet("message", message, address),
-  }}>{children}</WalletContext.Provider>;
+  return (
+    <WalletContext.Provider
+      value={{
+        walletAddress: wallet?.address ?? null,
+        walletName: wallet?.name ?? null,
+        onTestnet: wallet?.onTestnet ?? false,
+        isConnecting,
+        error,
+        connect,
+        disconnect,
+        signTestnetTransaction: (xdr, address) =>
+          signWithWallet("transaction", xdr, address),
+        signTestnetMessage: (message, address) =>
+          signWithWallet("message", message, address),
+      }}
+    >
+      {children}
+    </WalletContext.Provider>
+  );
 }
 
 export function useWallet() {

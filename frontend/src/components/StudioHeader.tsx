@@ -5,32 +5,79 @@ import Link from "next/link";
 import { Wallet } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { useWallet } from "@/context/WalletContext";
+import { Button } from "@/components/ui/button";
 
 export function StudioHeader() {
   const wallet = useWallet();
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="studio-topbar">
-      <Link href="/" aria-label="Stellar Studio home"><BrandLogo /></Link>
+    <header className="studio-topbar min-h-16.5 px-[clamp(16px,3vw,34px)] py-3 flex items-center justify-between gap-3 border-b border-[#292431] bg-[#0e0c13]">
+      <Link href="/" aria-label="Stellar Studio home">
+        <BrandLogo />
+      </Link>
       <div className="relative flex flex-wrap items-center gap-2">
-        <span className="studio-network"><span /> Stellar Testnet</span>
-        <button type="button" className="studio-button studio-wallet" disabled={wallet.isConnecting}
-          aria-expanded={wallet.walletAddress ? open : undefined} aria-haspopup={wallet.walletAddress ? undefined : "dialog"}
-          onClick={() => { if (wallet.walletAddress) setOpen(!open); else void wallet.connect(); }}>
+        <span className="studio-network inline-flex items-center gap-1.75 border border-[#392e4d] rounded-[7px] text-[#d7c3ff] px-2.25 py-1.75 text-[12px] whitespace-nowrap">
+          <span className="w-1.5 h-1.5 bg-[#c69cff] rounded-full" />
+          Stellar Testnet
+        </span>
+        <Button
+          type="button"
+          variant="primary"
+          disabled={wallet.isConnecting}
+          aria-expanded={wallet.walletAddress ? open : undefined}
+          aria-haspopup={wallet.walletAddress ? undefined : "dialog"}
+          onClick={() => {
+            if (wallet.walletAddress) setOpen(!open);
+            else void wallet.connect();
+          }}
+        >
           <Wallet size={15} />
-          {wallet.isConnecting ? "Connecting…" : wallet.walletAddress
-            ? `${wallet.walletAddress.slice(0, 5)}…${wallet.walletAddress.slice(-4)}` : "Connect wallet"}
-        </button>
-        {open && wallet.walletAddress && <div className="studio-wallet-panel">
-          <div className="mb-2 flex justify-between gap-4"><strong>{wallet.walletName}</strong>
-            <button onClick={() => setOpen(false)} className="text-neutral-400" aria-label="Close wallet details">✕</button>
+          {wallet.isConnecting
+            ? "Connecting…"
+            : wallet.walletAddress
+              ? `${wallet.walletAddress.slice(0, 5)}…${wallet.walletAddress.slice(-4)}`
+              : "Connect wallet"}
+        </Button>
+        {open && wallet.walletAddress && (
+          <div className="absolute top-[calc(100%+8px)] right-0 w-[min(280px,85vw)] z-2 p-3.5 border border-[#49395d] rounded-xl bg-[#17121e] shadow-[0_14px_30px_#0007]">
+            <div className="mb-2 flex justify-between gap-4">
+              <strong>{wallet.walletName}</strong>
+              <button
+                onClick={() => setOpen(false)}
+                className="text-neutral-400"
+                aria-label="Close wallet details"
+              >
+                ✕
+              </button>
+            </div>
+            <p className="break-all font-mono text-xs text-neutral-300">
+              {wallet.walletAddress}
+            </p>
+            <p className="mt-2 text-xs text-neutral-400">
+              {wallet.onTestnet
+                ? "Ready to sign for Testnet"
+                : "Switch your wallet to Testnet to sign."}
+            </p>
+            <Button
+              className="mt-3"
+              onClick={() => {
+                setOpen(false);
+                void wallet.disconnect();
+              }}
+            >
+              Disconnect
+            </Button>
           </div>
-          <p className="break-all font-mono text-xs text-neutral-300">{wallet.walletAddress}</p>
-          <p className="mt-2 text-xs text-neutral-400">{wallet.onTestnet ? "Ready to sign for Testnet" : "Switch your wallet to Testnet to sign."}</p>
-          <button className="studio-button mt-3" onClick={() => { setOpen(false); void wallet.disconnect(); }}>Disconnect</button>
-        </div>}
-        {wallet.error && <p className="studio-wallet-panel text-xs text-amber-300" role="alert">{wallet.error}</p>}
+        )}
+        {wallet.error && (
+          <p
+            className="absolute top-[calc(100%+8px)] right-0 w-[min(280px,85vw)] z-2 p-3.5 border border-[#49395d] rounded-xl bg-[#17121e] shadow-[0_14px_30px_#0007] text-xs text-amber-300"
+            role="alert"
+          >
+            {wallet.error}
+          </p>
+        )}
       </div>
     </header>
   );

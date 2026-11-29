@@ -67,7 +67,7 @@ function TestimonialCard({
   accentColor: string;
 }) {
   return (
-    <article className="testimonial-card flex w-[340px] shrink-0 flex-col justify-between rounded-xl border border-white/[0.08] bg-[#111111]/80 p-6 backdrop-blur-sm sm:w-[380px]">
+    <article className="testimonial-card flex w-85 shrink-0 flex-col justify-between rounded-xl border border-white/8 bg-[#111111]/80 p-6 backdrop-blur-sm sm:w-95">
       <p className="text-sm leading-6 text-neutral-300">
         &ldquo;{quote}&rdquo;
       </p>
@@ -99,7 +99,7 @@ export function Testimonials() {
       {/* Background glow */}
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute left-1/2 top-0 h-[400px] w-[700px] -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse,rgba(139,92,246,0.08),transparent_70%)]"
+        className="pointer-events-none absolute left-1/2 top-0 h-100 w-175 -translate-x-1/2 rounded-full bg-[radial-gradient(ellipse,rgba(139,92,246,0.08),transparent_70%)]"
       />
 
       <div className="relative z-10 mx-auto max-w-3xl px-4 text-center sm:px-6">
