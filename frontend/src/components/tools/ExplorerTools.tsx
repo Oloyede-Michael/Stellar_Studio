@@ -22,24 +22,19 @@ import {
   type RpcMethod,
   type XdrType,
 } from "@/services/stellarTools";
-import { Action, Field, Result, useToolTask } from "./ToolControls";
-
-/* ─── Shared class strings ──────────────────────────────────────────────── */
-const toolForm =
-  "grid gap-3.5 p-4.5 border border-[#302739] rounded-xl bg-[#110e17] max-w-218.75";
-const toolNote = "text-[#bcadc8] text-[13px] leading-[1.55]";
-const actions = "flex flex-wrap gap-1.75";
-const btn =
-  "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#3b3346] rounded-lg bg-[#191520] text-[13px] font-[550] cursor-pointer hover:border-[#a58acb] disabled:cursor-default disabled:opacity-55";
-const btnPrimary =
-  "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#dfccff] rounded-lg bg-[#dfccff] text-[#201334] text-[13px] font-[550] cursor-pointer disabled:cursor-default disabled:opacity-55";
-const fieldGrid =
-  "grid grid-cols-[repeat(auto-fit,minmax(208px,1fr))] gap-2.5";
-const inputCls =
-  "py-2 px-2.25 border border-[#3b3048] rounded-lg bg-[#0e0b14] text-[#f1edf7] text-[13px]";
-const alert =
-  "border border-[#633449] bg-[#211323] rounded-lg p-2.5 text-[#ffd1e1] text-[13px]";
-const savedList = "grid gap-2.5";
+import { Button } from "@/components/ui/button";
+import { inputVariants } from "@/components/ui/input";
+import {
+  Action,
+  Alert,
+  Field,
+  FieldGrid,
+  Result,
+  ToolActions,
+  ToolForm,
+  ToolNote,
+  useToolTask,
+} from "./ToolControls";
 
 export function XdrTool({ mode }: { mode: "decode" | "encode" | "diff" }) {
   const [type, setType] = useState<XdrType>("TransactionEnvelope");
@@ -59,8 +54,8 @@ export function XdrTool({ mode }: { mode: "decode" | "encode" | "diff" }) {
   }
 
   return (
-    <form
-      className={toolForm}
+    <ToolForm
+      as="form"
       onSubmit={(event) => {
         event.preventDefault();
         void run(() => {
@@ -70,11 +65,10 @@ export function XdrTool({ mode }: { mode: "decode" | "encode" | "diff" }) {
         });
       }}
     >
-      {/* studio-field */}
       <label className="grid content-start gap-1.25 text-[13px] text-[#e5dced]">
         XDR type
         <select
-          className={inputCls}
+          className={inputVariants()}
           value={type}
           onChange={(event) => setType(event.target.value as XdrType)}
         >
@@ -85,7 +79,11 @@ export function XdrTool({ mode }: { mode: "decode" | "encode" | "diff" }) {
       </label>
       <Field
         label={
-          mode === "encode" ? "SEP-51 JSON" : mode === "diff" ? "First XDR" : "Base64 XDR"
+          mode === "encode"
+            ? "SEP-51 JSON"
+            : mode === "diff"
+              ? "First XDR"
+              : "Base64 XDR"
         }
         value={input}
         change={setInput}
@@ -103,13 +101,11 @@ export function XdrTool({ mode }: { mode: "decode" | "encode" | "diff" }) {
           maxLength={262144}
         />
       )}
-      <div className={actions}>
-        <button
-          className={btnPrimary}
+      <ToolActions>
+        <Button
+          variant="primary"
           disabled={
-            !input.trim() ||
-            (mode === "diff" && !right.trim()) ||
-            running
+            !input.trim() || (mode === "diff" && !right.trim()) || running
           }
         >
           {mode === "encode"
@@ -117,11 +113,11 @@ export function XdrTool({ mode }: { mode: "decode" | "encode" | "diff" }) {
             : mode === "diff"
               ? "Compare values"
               : "Decode XDR"}
-        </button>
+        </Button>
         <Action run={example}>Load example</Action>
-      </div>
+      </ToolActions>
       <Result value={result} error={error} busy={running} />
-    </form>
+    </ToolForm>
   );
 }
 
@@ -131,8 +127,8 @@ export function RpcExplorer() {
   const { result, error, running, run } = useToolTask();
 
   return (
-    <form
-      className={toolForm}
+    <ToolForm
+      as="form"
       onSubmit={(event) => {
         event.preventDefault();
         if (!running) void run(() => queryRpc(method, JSON.parse(params)));
@@ -141,7 +137,7 @@ export function RpcExplorer() {
       <label className="grid content-start gap-1.25 text-[13px] text-[#e5dced]">
         RPC method
         <select
-          className={inputCls}
+          className={inputVariants()}
           value={method}
           onChange={(event) => {
             const next = event.target.value as RpcMethod;
@@ -163,25 +159,32 @@ export function RpcExplorer() {
         maxLength={262144}
       />
       {["getLedgers", "getTransactions", "getEvents"].includes(method) && (
-        <p className={toolNote}>
-          Run getLatestLedger first to find a start ledger in the available range.
-        </p>
+        <ToolNote>
+          Run getLatestLedger first to find a start ledger in the available
+          range.
+        </ToolNote>
       )}
-      <div className={actions}>
-        <button className={btnPrimary} disabled={running}>
+      <ToolActions>
+        <Button variant="primary" disabled={running}>
           Run RPC request
-        </button>
-        <a
-          className={btn}
-          href={`https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/${rpcMethods[method].doc}`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Method docs ↗
-        </a>
-      </div>
-      <Result value={result} error={error} busy={running} title="RPC response" />
-    </form>
+        </Button>
+        <Button asChild>
+          <a
+            href={`https://developers.stellar.org/docs/data/apis/rpc/api-reference/methods/${rpcMethods[method].doc}`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Method docs ↗
+          </a>
+        </Button>
+      </ToolActions>
+      <Result
+        value={result}
+        error={error}
+        busy={running}
+        title="RPC response"
+      />
+    </ToolForm>
   );
 }
 
@@ -193,19 +196,19 @@ export function HorizonExplorer() {
   const { result, error, running, run } = useToolTask();
 
   return (
-    <form
-      className={toolForm}
+    <ToolForm
+      as="form"
       onSubmit={(event) => {
         event.preventDefault();
         if (!running)
           void run(() => queryHorizon(endpoint, address, Number(limit)));
       }}
     >
-      <div className={fieldGrid}>
+      <FieldGrid>
         <label className="grid content-start gap-1.25 text-[13px] text-[#e5dced]">
           Horizon endpoint
           <select
-            className={inputCls}
+            className={inputVariants()}
             value={endpoint}
             onChange={(event) =>
               setEndpoint(event.target.value as HorizonEndpoint)
@@ -234,25 +237,25 @@ export function HorizonExplorer() {
             />
           )
         )}
-      </div>
-      <div className={actions}>
-        <button
-          className={btnPrimary}
+      </FieldGrid>
+      <ToolActions>
+        <Button
+          variant="primary"
           disabled={running || (endpoint === "accounts" && !address.trim())}
         >
           Query Horizon
-        </button>
+        </Button>
         {endpoint === "accounts" && walletAddress && (
           <Action run={() => setAddress(walletAddress)}>Use wallet</Action>
         )}
-      </div>
+      </ToolActions>
       <Result
         value={result}
         error={error}
         busy={running}
         title="Horizon response"
       />
-    </form>
+    </ToolForm>
   );
 }
 
@@ -264,8 +267,8 @@ export function ContractInspector() {
   const { result, error, running, run } = useToolTask();
 
   return (
-    <form
-      className={toolForm}
+    <ToolForm
+      as="form"
       onSubmit={(event) => {
         event.preventDefault();
         if (running) return;
@@ -280,14 +283,17 @@ export function ContractInspector() {
         });
       }}
     >
-      <Field label="Contract ID" value={input} change={setInput} placeholder="C…" mono />
-      <div className={actions}>
-        <button
-          className={btnPrimary}
-          disabled={running || !input.trim()}
-        >
+      <Field
+        label="Contract ID"
+        value={input}
+        change={setInput}
+        placeholder="C…"
+        mono
+      />
+      <ToolActions>
+        <Button variant="primary" disabled={running || !input.trim()}>
           Read contract methods
-        </button>
+        </Button>
         {inspected && (
           <>
             <Action
@@ -303,29 +309,26 @@ export function ContractInspector() {
             >
               {saved ? "Saved" : "Save contract"}
             </Action>
-            <a
-              className={btn}
-              href={`https://lab.stellar.org/r/testnet/contract/${inspected}`}
-              target="_blank"
-              rel="noreferrer"
-            >
-              Open in Lab ↗
-            </a>
+            <Button asChild>
+              <a
+                href={`https://lab.stellar.org/r/testnet/contract/${inspected}`}
+                target="_blank"
+                rel="noreferrer"
+              >
+                Open in Lab ↗
+              </a>
+            </Button>
           </>
         )}
-      </div>
-      {saveError && (
-        <p className={alert} role="alert">
-          {saveError}
-        </p>
-      )}
+      </ToolActions>
+      {saveError && <Alert>{saveError}</Alert>}
       <Result
         value={result}
         error={error}
         busy={running}
         title="Contract interface"
       />
-    </form>
+    </ToolForm>
   );
 }
 
@@ -334,10 +337,9 @@ export function SavedReferences() {
   const [error, setError] = useState("");
 
   return (
-    <div className={toolForm}>
+    <ToolForm>
       {items.length ? (
-        /* studio-saved-list */
-        <ul className={savedList}>
+        <ul className="grid gap-2.5">
           {items.map(({ kind, value }) => (
             <li
               key={value}
@@ -349,19 +351,20 @@ export function SavedReferences() {
                   {value}
                 </div>
               </div>
-              <div className={actions}>
-                <a
-                  className={btn}
-                  href={
-                    kind === "Contract"
-                      ? `https://lab.stellar.org/r/testnet/contract/${value}`
-                      : `https://stellar.expert/explorer/testnet/tx/${value}`
-                  }
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  Open ↗
-                </a>
+              <ToolActions>
+                <Button asChild>
+                  <a
+                    href={
+                      kind === "Contract"
+                        ? `https://lab.stellar.org/r/testnet/contract/${value}`
+                        : `https://stellar.expert/explorer/testnet/tx/${value}`
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open ↗
+                  </a>
+                </Button>
                 <Action
                   run={() => {
                     try {
@@ -375,23 +378,20 @@ export function SavedReferences() {
                 >
                   Remove
                 </Action>
-              </div>
+              </ToolActions>
             </li>
           ))}
         </ul>
       ) : (
-        <p className={toolNote}>
-          Save a contract from its inspector or a hash from the transaction review.
-        </p>
+        <ToolNote>
+          Save a contract from its inspector or a hash from the transaction
+          review.
+        </ToolNote>
       )}
-      {error && (
-        <p className={alert} role="alert">
-          {error}
-        </p>
-      )}
-      <Link className={`${btn} w-fit`} href="/dashboard">
-        Open saved projects
-      </Link>
-    </div>
+      {error && <Alert>{error}</Alert>}
+      <Button asChild className="w-fit">
+        <Link href="/dashboard">Open saved projects</Link>
+      </Button>
+    </ToolForm>
   );
 }
