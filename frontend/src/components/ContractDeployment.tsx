@@ -35,11 +35,11 @@ function savedProgress(key: string): Progress {
 
 /* ─── Shared class strings ──────────────────────────────────────────────── */
 const btn =
-  "min-h-[34px] inline-flex items-center justify-center gap-[7px] px-[11px] py-[6px] border border-[#3b3346] rounded-lg bg-[#191520] text-[13px] font-[550] cursor-pointer hover:border-[#a58acb] disabled:cursor-default disabled:opacity-55";
+  "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#3b3346] rounded-lg bg-[#191520] text-[13px] font-[550] cursor-pointer hover:border-[#a58acb] disabled:cursor-default disabled:opacity-55";
 const btnPrimary =
-  "min-h-[34px] inline-flex items-center justify-center gap-[7px] px-[11px] py-[6px] border border-[#dfccff] rounded-lg bg-[#dfccff] text-[#201334] text-[13px] font-[550] cursor-pointer disabled:cursor-default disabled:opacity-55";
+  "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#dfccff] rounded-lg bg-[#dfccff] text-[#201334] text-[13px] font-[550] cursor-pointer disabled:cursor-default disabled:opacity-55";
 const input =
-  "py-[8px] px-[9px] border border-[#3b3048] rounded-lg bg-[#0e0b14] text-[#f1edf7] text-[13px]";
+  "py-2 px-2.25 border border-[#3b3048] rounded-lg bg-[#0e0b14] text-[#f1edf7] text-[13px]";
 
 export function ContractDeployment({
   projectId,
@@ -233,9 +233,9 @@ export function ContractDeployment({
 
   return (
     /* studio-deployment */
-    <section className="mt-[15px] p-[17px] min-w-0 border border-[#302739] rounded-xl bg-[#110e17]">
+    <section className="mt-3.75 p-4.25 min-w-0 border border-[#302739] rounded-xl bg-[#110e17]">
       {/* studio-deployment h3 */}
-      <h3 className="mb-[9px] text-[15px] font-[650]">Deploy to Testnet</h3>
+      <h3 className="mb-2.25 text-[15px] font-[650]">Deploy to Testnet</h3>
 
       {receipt ? (
         <div className="space-y-2">
