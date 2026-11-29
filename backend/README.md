@@ -53,7 +53,7 @@ Set `STELLA_MODEL_API_KEY` in the invoking process if the endpoint expects beare
 
 ### Deploy the hosted model
 
-The private Modal web endpoint serves Qwen3.8-27B-FP8 on one RTX PRO 6000. It caches model weights and compiled kernels in Modal Volumes and scales to zero after five idle minutes. Studio requests tool calls with Qwen thinking disabled. An unchanged template and its original prompt go directly to the sandbox build and tests.
+The private Modal web endpoint serves Qwen3.8-27B-FP8 on one RTX PRO 6000. It caches model weights and compiled kernels in Modal Volumes and scales to zero after five idle minutes. Studio serves routine tool calls with thinking disabled and enables it when the same compiler error recurs or source progress stalls. An unchanged template and its original prompt go directly to the sandbox build and tests.
 
 ```powershell
 python -m modal deploy --env main modal_model.py
@@ -88,6 +88,8 @@ The [reference index](docs/stellar/README.md) shows what each topic covers. The 
 ## Embed the runtime in Studio
 
 Instantiate one `UserRuntimes` registry per backend process using a running or deployed Modal app. Call `open` with the signed-in user's ID and an authorized project ID. Pass that runtime to `build_contract` with the model endpoint. The model sees build and test logs and can revise the code and try again.
+
+The controller adds the relevant source lines and a verified SDK example to diagnostics when available. It reruns Rust tests first for changes limited to a failing test file. Passing a narrow test run still requires full workspace verification before export. If a requested app still has the untouched starter preview or tests, the agent continues working. Progress can extend past the old fixed turn count. The controller leaves time to return the current draft and diagnostic log before Modal's worker timeout.
 
 Each active user/project pair has its own writable Modal Sandbox. Sessions have five minutes of idle time and a 30-minute maximum lifetime. The shared image includes precompiled Rust dependencies for Wasm builds and native tests. Sandboxes rebuild and test the project's source with outbound networking blocked. The starter supports edits to `src/lib.rs`, `src/test.rs`, and the HTML, CSS and JavaScript files in `preview/`. The local Studio API restores those files from its SQLite project store on each build.
 

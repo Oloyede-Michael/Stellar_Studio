@@ -23,6 +23,7 @@ class AgentTests(unittest.TestCase):
         self.runtime.read_source.side_effect = self.sources.__getitem__
         self.runtime.replace_source.side_effect = self.sources.__setitem__
         self.runtime.build_and_test.return_value = BuildResult(Stage(0, ""), wasm=b"wasm")
+        self.runtime.test_contract.return_value = Stage(0, "")
         self.endpoint = Mock()
 
     def test_template_prompt_calls_workspace_build_without_inference(self):
@@ -97,6 +98,49 @@ class AgentTests(unittest.TestCase):
         self.assertIn(diagnostics, requests[3][1]["content"])
         self.assertIn("Reviewing contract test errors", activity)
         self.assertIn("Retrying with a fresh model context", activity)
+
+    def test_repairs_continue_past_old_turn_limit_with_compiler_context(self):
+        diagnostics = "error[E0515]: cannot return value referencing local variable `invoke`\n  --> src/test.rs:1:1\n  | MockAuth"
+        failed = BuildResult(Stage(0, ""), tests=Stage(1, diagnostics))
+        passed = BuildResult(Stage(0, ""), tests=Stage(0, ""), wasm=b"wasm")
+        self.runtime.build_and_test.side_effect = [failed, passed]
+        self.runtime.test_contract.side_effect = [failed.tests] * 9 + [passed.tests]
+        turns = []
+        for attempt in range(11):
+            turns.extend([
+                {"tool_calls": [tool("replace_source", {
+                    "path": "src/test.rs", "source": f"// repair {attempt}",
+                }, f"edit-{attempt}")]},
+                {"tool_calls": [tool("build_and_test", {}, f"check-{attempt}")]},
+            ])
+        self.endpoint.next_message.side_effect = turns
+        result = build_contract("Fix the nested token authorization test.", self.runtime, self.endpoint)
+        self.assertEqual("// repair 10", result.sources["src/test.rs"])
+        self.assertEqual(22, self.endpoint.next_message.call_count)
+        retry = self.endpoint.next_message.call_args_list[4]
+        self.assertTrue(retry.kwargs["think"])
+        self.assertIn("The same error survived", retry.args[0][1]["content"])
+        self.assertIn("Move the mock_auths call into the helper", retry.args[0][1]["content"])
+        self.assertIn("Current src/test.rs around line 1", retry.args[0][1]["content"])
+        self.assertEqual(2, self.runtime.build_and_test.call_count)
+
+    def test_passing_contract_keeps_running_while_requested_preview_is_starter(self):
+        def write(path, source):
+            return tool("replace_source", {"path": path, "source": source}, path)
+
+        self.endpoint.next_message.side_effect = [
+            {"tool_calls": [write("src/lib.rs", "contract"), write("src/test.rs", "tests"),
+                            tool("build_and_test", {}, "intermediate")]},
+            {"tool_calls": [write("preview/index.html", "markup"), write("preview/app.js", "script"),
+                            tool("build_and_test", {}, "final")]},
+        ]
+        result = build_contract("Build a crowdfunding dApp.", self.runtime, self.endpoint)
+        followup = self.endpoint.next_message.call_args_list[1].args[0]
+        remaining = json.loads(next(message["content"] for message in followup
+                                    if message.get("tool_call_id") == "intermediate"))["remaining_work"]
+        self.assertIn("preview/index.html, preview/app.js", remaining)
+        self.assertEqual("script", result.sources["preview/app.js"])
+        self.assertEqual(2, self.runtime.build_and_test.call_count)
 
     def test_rejected_context_returns_a_safe_user_facing_error(self):
         endpoint = ModelEndpoint("https://model.example/v1", "stella-studio-qwen")

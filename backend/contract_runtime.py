@@ -178,13 +178,21 @@ class ContractRuntime:
             )
 
             # Capture the bytes before native tests can modify sandbox files.
-            if report:
-                report("Running contract tests")
-            tests = self._run("cargo", "test", "--lib", "--locked", "--offline")
-            passing_test = re.search(r"(?m)^test result: ok\. [1-9]\d* passed;", tests.log)
-            if tests.exit_code == 0 and not passing_test:
-                tests = Stage(1, f"{tests.log}\nAt least one contract test must pass before export.")
+            tests = self._test_contract(report)
             return BuildResult(build, tests, wasm if tests.exit_code == 0 else None, preview, frontend)
+
+    def test_contract(self, report: Callable[[str], None] | None = None) -> Stage:
+        """Check a test-only repair before repeating the full verification."""
+        with self._lock:
+            return self._test_contract(report)
+
+    def _test_contract(self, report: Callable[[str], None] | None) -> Stage:
+        if report:
+            report("Running contract tests")
+        tests = self._run("cargo", "test", "--lib", "--locked", "--offline")
+        if tests.exit_code == 0 and not re.search(r"(?m)^test result: ok\. [1-9]\d* passed;", tests.log):
+            return Stage(1, f"{tests.log}\nAt least one contract test must pass before export.")
+        return tests
 
     def is_running(self) -> bool:
         return self._sandbox.poll() is None
