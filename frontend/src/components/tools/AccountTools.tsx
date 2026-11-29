@@ -10,17 +10,17 @@ import {
   queryHorizon,
   testnetRpc,
 } from "@/services/stellarTools";
-import { Action, Field, Result, useToolTask } from "./ToolControls";
-
-/* ─── Shared class strings ──────────────────────────────────────────────── */
-const toolForm =
-  "grid gap-3.5 p-4.5 border border-[#302739] rounded-xl bg-[#110e17] max-w-218.75";
-const toolNote = "text-[#bcadc8] text-[13px] leading-[1.55]";
-const actions = "flex flex-wrap gap-1.75";
-const btnPrimary =
-  "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#dfccff] rounded-lg bg-[#dfccff] text-[#201334] text-[13px] font-[550] cursor-pointer disabled:cursor-default disabled:opacity-55";
-const fieldGrid =
-  "grid grid-cols-[repeat(auto-fit,minmax(208px,1fr))] gap-2.5";
+import { Button } from "@/components/ui/button";
+import {
+  Action,
+  Field,
+  FieldGrid,
+  Result,
+  ToolActions,
+  ToolForm,
+  ToolNote,
+  useToolTask,
+} from "./ToolControls";
 
 export function AccountTools({
   tool,
@@ -31,18 +31,20 @@ export function AccountTools({
   const [address, setAddress] = useState("");
   const [muxedInput, setMuxedInput] = useState("");
   const [id, setId] = useState("1");
-  const [keys, setKeys] = useState<{ address: string; secret: string } | null>(null);
+  const [keys, setKeys] = useState<{ address: string; secret: string } | null>(
+    null,
+  );
   const [reveal, setReveal] = useState(false);
   const { result, error, running, run } = useToolTask();
 
   if (tool === "keypair")
     return (
-      <div className={toolForm}>
-        <p className={toolNote}>
+      <ToolForm>
+        <ToolNote>
           The secret stays in this tool until you leave the page. Keep test keys
           separate from accounts with real funds.
-        </p>
-        <div className={actions}>
+        </ToolNote>
+        <ToolActions>
           <Action
             primary
             run={() => {
@@ -53,11 +55,11 @@ export function AccountTools({
           >
             Generate test keypair
           </Action>
-        </div>
+        </ToolActions>
         {keys && (
           <>
             <Field label="Test public key" value={keys.address} readOnly mono />
-            <div className={actions}>
+            <ToolActions>
               <Action run={() => setReveal(!reveal)}>
                 {reveal ? "Hide secret" : "Show secret"}
               </Action>
@@ -69,19 +71,24 @@ export function AccountTools({
               >
                 Clear keypair
               </Action>
-            </div>
+            </ToolActions>
             {reveal && (
-              <Field label="Test secret key" value={keys.secret} readOnly mono />
+              <Field
+                label="Test secret key"
+                value={keys.secret}
+                readOnly
+                mono
+              />
             )}
           </>
         )}
-      </div>
+      </ToolForm>
     );
 
   if (tool === "muxed")
     return (
-      <div className={toolForm}>
-        <div className={fieldGrid}>
+      <ToolForm>
+        <FieldGrid>
           <Field
             label="Base account"
             value={address}
@@ -89,14 +96,9 @@ export function AccountTools({
             placeholder="G…"
             mono
           />
-          <Field
-            label="Muxed ID"
-            value={id}
-            change={setId}
-            maxLength={20}
-          />
-        </div>
-        <div className={actions}>
+          <Field label="Muxed ID" value={id} change={setId} maxLength={20} />
+        </FieldGrid>
+        <ToolActions>
           <Action
             primary
             disabled={!address || running}
@@ -107,7 +109,7 @@ export function AccountTools({
           {walletAddress && (
             <Action run={() => setAddress(walletAddress)}>Use wallet</Action>
           )}
-        </div>
+        </ToolActions>
         <Field
           label="Existing M-address"
           value={muxedInput}
@@ -115,21 +117,21 @@ export function AccountTools({
           placeholder="M…"
           mono
         />
-        <div className={actions}>
+        <ToolActions>
           <Action
             disabled={!muxedInput || running}
             run={() => run(() => parseMuxed(muxedInput))}
           >
             Parse M-address
           </Action>
-        </div>
+        </ToolActions>
         <Result value={result} error={error} busy={running} />
-      </div>
+      </ToolForm>
     );
 
   return (
-    <form
-      className={toolForm}
+    <ToolForm
+      as="form"
       onSubmit={(event) => {
         event.preventDefault();
         if (running) return;
@@ -137,7 +139,10 @@ export function AccountTools({
           const account = classicAddress(address);
           if (tool === "account") return queryHorizon("accounts", account);
           await testnetRpc.requestAirdrop(account);
-          return { message: "Friendbot returned a funded account.", address: account };
+          return {
+            message: "Friendbot returned a funded account.",
+            address: account,
+          };
         });
       }}
     >
@@ -148,18 +153,15 @@ export function AccountTools({
         placeholder="G…"
         mono
       />
-      <div className={actions}>
-        <button
-          className={btnPrimary}
-          disabled={!address.trim() || running}
-        >
+      <ToolActions>
+        <Button variant="primary" disabled={!address.trim() || running}>
           {tool === "fund" ? "Request test XLM" : "Look up account"}
-        </button>
+        </Button>
         {walletAddress && (
           <Action run={() => setAddress(walletAddress)}>Use wallet</Action>
         )}
-      </div>
+      </ToolActions>
       <Result value={result} error={error} busy={running} />
-    </form>
+    </ToolForm>
   );
 }
