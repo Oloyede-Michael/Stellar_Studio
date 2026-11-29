@@ -12,7 +12,7 @@ export function StudioHeader() {
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="studio-topbar min-h-16.5 px-[clamp(16px,3vw,34px)] py-3 flex items-center justify-between gap-3 border-b border-[#292431] bg-[#0e0c13]">
+    <header className="studio-topbar studio-glass relative z-10 min-h-16.5 px-[clamp(16px,3vw,34px)] py-3 flex items-center justify-between gap-3 border-b border-[#b990ed]/20">
       <Link href="/" aria-label="Stellar Studio home">
         <BrandLogo />
       </Link>

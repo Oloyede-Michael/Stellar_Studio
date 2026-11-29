@@ -141,7 +141,7 @@ export default function ToolsPage() {
       {/* studio-grid */}
       <div className="studio-grid grid grid-cols-[224px_minmax(0,1fr)] min-h-[calc(100vh-66px)]">
         {/* studio-sidebar */}
-        <aside className="studio-sidebar min-w-0 p-[19px_14px] border-r border-[#292431] bg-[#0d0b12] max-[720px]:max-h-[24vh] max-[720px]:overflow-y-auto max-[720px]:[scrollbar-width:thin]">
+        <aside className="studio-sidebar studio-glass min-w-0 p-[19px_14px] border-r border-[#b990ed]/20 max-[720px]:max-h-[24vh] max-[720px]:overflow-y-auto max-[720px]:[scrollbar-width:thin]">
           <StudioHomeLink />
           <StudioToolsMenu current={id} choose={choose} />
         </aside>

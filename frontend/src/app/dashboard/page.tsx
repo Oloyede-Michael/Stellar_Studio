@@ -34,6 +34,14 @@ const labels = {
   passed: "Passed",
   failed: "Failed",
 };
+const templatePrompts: Readonly<Record<string, string>> = {
+  starter:
+    "Build a Soroban digest registry on Stellar Testnet. Let anyone read the current 32-byte digest and require the owner's authorization to update it. Give the browser preview a way to enter and look up a digest. Test the empty registry, an authorized update, and a rejected update from another signer.",
+  counter:
+    "Build a Soroban counter on Stellar Testnet that tracks a separate count for each account. Start every count at zero and require the account owner's authorization to increment it. Create a browser preview for looking up and incrementing a count. Test that counts stay independent and other signers cannot change them.",
+  "loan-requests":
+    "Build a Soroban loan-request app on Stellar Testnet. Let borrowers submit authenticated requests for a positive amount of a configured token. Only the administrator can disburse tokens to the borrower, once per request. Create a browser preview for submitting requests and checking whether they were paid. Test unauthorized disbursement, duplicate payments, and a failed transfer.",
+};
 const tabs = [
   { id: "preview", label: "Preview", icon: Box },
   { id: "code", label: "Source", icon: Code2 },
@@ -154,11 +162,11 @@ export default function Dashboard() {
     }
   }
 
-  function openProject(next: Project) {
+  function openProject(next: Project, initialPrompt = "") {
     receive(next);
     setFile("src/lib.rs");
     setTab("preview");
-    setPrompt("");
+    setPrompt(initialPrompt);
     setShowDeploy(false);
     setHome(false);
   }
@@ -178,19 +186,27 @@ export default function Dashboard() {
     });
   }
 
-  function createProject(projectName: string, id: string) {
+  function createProject(projectName: string, template?: ProjectTemplate) {
     if (
       changed &&
       !window.confirm("Open the new project and discard unsaved edits?")
     )
       return;
+    const templateId = template?.id ?? "starter";
+    const initialPrompt = template
+      ? templatePrompts[templateId] ??
+        `Build the ${template.name} Soroban project on Stellar Testnet. ${template.description} Include contract tests and a browser preview.`
+      : "";
     void perform(async () => {
       const created = await workspaceRequest<{ id: string }>(
         "/projects",
         "POST",
-        { name: projectName, template_id: id },
+        { name: projectName, template_id: templateId },
       );
-      openProject(await workspaceRequest<Project>(`/projects/${created.id}`));
+      openProject(
+        await workspaceRequest<Project>(`/projects/${created.id}`),
+        initialPrompt,
+      );
       setNewProject(false);
       setName("");
       setTemplateId("starter");
@@ -199,7 +215,7 @@ export default function Dashboard() {
 
   function create(event: FormEvent) {
     event.preventDefault();
-    createProject(name, templateId);
+    createProject(name, selectedTemplate);
   }
 
   function allowTools() {
@@ -232,7 +248,7 @@ export default function Dashboard() {
       {/* studio-grid */}
       <div className="studio-grid grid grid-cols-[224px_minmax(0,1fr)] min-h-[calc(100vh-66px)]">
         {/* studio-sidebar */}
-        <aside className="studio-sidebar min-w-0 p-[19px_14px] border-r border-[#292431] bg-[#0d0b12] max-[720px]:max-h-[24vh] max-[720px]:overflow-y-auto max-[720px]:[scrollbar-width:thin]">
+        <aside className="studio-sidebar studio-glass min-w-0 p-[19px_14px] border-r border-[#b990ed]/20 max-[720px]:max-h-[24vh] max-[720px]:overflow-y-auto max-[720px]:[scrollbar-width:thin]">
           <StudioHomeLink current={home} open={() => setHome(true)} />
           <div className="flex items-center justify-between gap-3">
             {/* studio-sidebar h2 */}
@@ -335,7 +351,7 @@ export default function Dashboard() {
               templates={templates}
               working={working}
               building={building}
-              create={(template) => createProject(template.name, template.id)}
+              create={(template) => createProject(template.name, template)}
               allowTools={allowTools}
             />
           ) : (
