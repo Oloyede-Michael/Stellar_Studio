@@ -21,7 +21,18 @@ import {
   type Envelope,
   type PaymentInput,
 } from "@/services/stellarTools";
-import { Action, Field, Result, useToolTask } from "./ToolControls";
+import { Button } from "@/components/ui/button";
+import { inputVariants } from "@/components/ui/input";
+import {
+  Action,
+  Field,
+  FieldGrid,
+  Result,
+  ToolActions,
+  ToolForm,
+  ToolNote,
+  useToolTask,
+} from "./ToolControls";
 
 const emptyPayment: PaymentInput = {
   source: "",
@@ -31,18 +42,6 @@ const emptyPayment: PaymentInput = {
   issuer: "",
   memo: "",
 };
-
-/* ─── Shared class strings ──────────────────────────────────────────────── */
-const toolForm =
-  "grid gap-3.5 p-4.5 border border-[#302739] rounded-xl bg-[#110e17] max-w-218.75";
-const toolNote = "text-[#bcadc8] text-[13px] leading-[1.55]";
-const actions = "flex flex-wrap gap-1.75";
-const btn =
-  "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#3b3346] rounded-lg bg-[#191520] text-[13px] font-[550] cursor-pointer hover:border-[#a58acb] disabled:cursor-default disabled:opacity-55";
-const fieldGrid =
-  "grid grid-cols-[repeat(auto-fit,minmax(208px,1fr))] gap-2.5";
-const inputCls =
-  "py-2 px-2.25 border border-[#3b3048] rounded-lg bg-[#0e0b14] text-[#f1edf7] text-[13px]";
 
 function describe(transaction: Envelope) {
   return {
@@ -128,20 +127,17 @@ export function TransactionTools({
   }
 
   return (
-    /* studio-tool-form */
-    <div className={toolForm}>
-      {/* studio-transaction-inputs */}
+    <ToolForm>
       <fieldset
         className="grid min-w-0 gap-3.5"
         disabled={running || !!pendingHash}
       >
         {mode === "payment" ? (
           <>
-            {/* studio-field */}
             <label className="grid content-start gap-1.25 text-[13px] text-[#e5dced]">
               Operation
               <select
-                className={inputCls}
+                className={inputVariants()}
                 value={changeTrust ? "trust" : "pay"}
                 onChange={(event) => {
                   edit(() => setChangeTrust(event.target.value === "trust"));
@@ -151,19 +147,24 @@ export function TransactionTools({
                 <option value="trust">Change trustline</option>
               </select>
             </label>
-            {/* studio-field-grid */}
-            <div className={fieldGrid}>
+            <FieldGrid>
               {field("source", "Source account", "G…")}
               {!changeTrust && field("destination", "Recipient", "G… or M…")}
-              {field("amount", changeTrust ? "Trustline limit" : "Amount", "1.0")}
+              {field(
+                "amount",
+                changeTrust ? "Trustline limit" : "Amount",
+                "1.0",
+              )}
               {field("assetCode", "Asset code", changeTrust ? "USDC" : "XLM")}
               {field("issuer", "Issuer address for issued assets", "G…")}
               {field("memo", "Memo (optional)")}
-            </div>
-            <div className={actions}>
+            </FieldGrid>
+            <ToolActions>
               <Action
                 primary
-                disabled={running || !!pendingHash || !inputs.source || !inputs.amount}
+                disabled={
+                  running || !!pendingHash || !inputs.source || !inputs.amount
+                }
                 run={() =>
                   run(async () => {
                     setTx(null);
@@ -180,7 +181,7 @@ export function TransactionTools({
                   Use wallet as source
                 </Action>
               )}
-            </div>
+            </ToolActions>
           </>
         ) : (
           <>
@@ -197,7 +198,7 @@ export function TransactionTools({
               maxLength={262144}
             />
             {mode === "fee-bump" && (
-              <div className={fieldGrid}>
+              <FieldGrid>
                 {field("source", "Fee source", "G…")}
                 <Field
                   label="Base fee in stroops"
@@ -205,9 +206,9 @@ export function TransactionTools({
                   change={(value) => edit(() => setFee(value))}
                   maxLength={9}
                 />
-              </div>
+              </FieldGrid>
             )}
-            <div className={actions}>
+            <ToolActions>
               <Action
                 primary
                 disabled={
@@ -237,22 +238,30 @@ export function TransactionTools({
                   Use wallet as fee source
                 </Action>
               )}
-            </div>
+            </ToolActions>
           </>
         )}
       </fieldset>
 
       {tx && (
         <>
-          <Field label="Reviewed envelope" value={tx.toXdr()} readOnly mono multiline />
+          <Field
+            label="Reviewed envelope"
+            value={tx.toXdr()}
+            readOnly
+            mono
+            multiline
+          />
           <Result value={describe(tx)} title="Review before signing" />
-          <div className={actions}>
+          <ToolActions>
             {soroban && (
               <Action
                 disabled={running || !!pendingHash}
                 run={() =>
                   run(() =>
-                    queryRpc("simulateTransaction", { transaction: tx.toXdr() }),
+                    queryRpc("simulateTransaction", {
+                      transaction: tx.toXdr(),
+                    }),
                   )
                 }
               >
@@ -263,7 +272,9 @@ export function TransactionTools({
               <Action
                 disabled={running || !!pendingHash}
                 run={() =>
-                  run(async () => review(await testnetRpc.prepareTransaction(tx)))
+                  run(async () =>
+                    review(await testnetRpc.prepareTransaction(tx)),
+                  )
                 }
               >
                 Prepare Soroban envelope
@@ -288,23 +299,23 @@ export function TransactionTools({
             >
               {wasSaved ? "Hash saved" : "Save hash"}
             </Action>
-          </div>
+          </ToolActions>
           {!activeSigner && (
-            <p className={toolNote}>
+            <ToolNote>
               Connect the reviewed signer on Testnet to submit.
-            </p>
+            </ToolNote>
           )}
           {tx instanceof FeeBumpTransaction && (
-            <p className={toolNote}>
-              Your wallet signs for the fee source. The inner transaction keeps its
-              existing signatures.
-            </p>
+            <ToolNote>
+              Your wallet signs for the fee source. The inner transaction keeps
+              its existing signatures.
+            </ToolNote>
           )}
         </>
       )}
 
       {(pendingHash || submittedHash) && (
-        <div className={actions}>
+        <ToolActions>
           {pendingHash && (
             <Action
               disabled={running}
@@ -313,19 +324,25 @@ export function TransactionTools({
               Check status
             </Action>
           )}
-          <a
-            className={btn}
-            href={`https://stellar.expert/explorer/testnet/tx/${pendingHash || submittedHash}`}
-            target="_blank"
-            rel="noreferrer"
-          >
-            View transaction ↗
-          </a>
-        </div>
+          <Button asChild>
+            <a
+              href={`https://stellar.expert/explorer/testnet/tx/${pendingHash || submittedHash}`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              View transaction ↗
+            </a>
+          </Button>
+        </ToolActions>
       )}
 
-      <Result value={result} busy={running} error={error} title="Transaction details" />
-    </div>
+      <Result
+        value={result}
+        busy={running}
+        error={error}
+        title="Transaction details"
+      />
+    </ToolForm>
   );
 }
 
@@ -347,9 +364,9 @@ export function MessageTool() {
   const { result, error, running, run } = useToolTask();
 
   return (
-    <div className={toolForm}>
+    <ToolForm>
       <Field label="Message" value={message} change={setMessage} multiline />
-      <div className={actions}>
+      <ToolActions>
         <Action
           primary
           disabled={!walletAddress || !onTestnet || running || !message}
@@ -369,22 +386,38 @@ export function MessageTool() {
               const output = hex(bytes);
               setAddress(walletAddress);
               setSignature(output);
-              return { signer: walletAddress, signature: output, verified: true };
+              return {
+                signer: walletAddress,
+                signature: output,
+                verified: true,
+              };
             })
           }
         >
           Sign message
         </Action>
-      </div>
+      </ToolActions>
       {!onTestnet && (
-        <p className={toolNote}>
+        <ToolNote>
           Connect a wallet on Testnet to sign. You can verify an existing
           signature without a wallet.
-        </p>
+        </ToolNote>
       )}
-      <Field label="Signer address" value={address} change={setAddress} placeholder="G…" mono />
-      <Field label="Signature" value={signature} change={setSignature} multiline mono />
-      <div className={actions}>
+      <Field
+        label="Signer address"
+        value={address}
+        change={setAddress}
+        placeholder="G…"
+        mono
+      />
+      <Field
+        label="Signature"
+        value={signature}
+        change={setSignature}
+        multiline
+        mono
+      />
+      <ToolActions>
         <Action
           disabled={!address || !signature || !message || running}
           run={() =>
@@ -402,8 +435,13 @@ export function MessageTool() {
         >
           Verify signature
         </Action>
-      </div>
-      <Result value={result} busy={running} error={error} title="Signature result" />
-    </div>
+      </ToolActions>
+      <Result
+        value={result}
+        busy={running}
+        error={error}
+        title="Signature result"
+      />
+    </ToolForm>
   );
 }
