@@ -202,11 +202,11 @@ export default function Dashboard() {
 
   /* ─── Shared class strings (DRY) ──────────────────────────────────────── */
   const btn =
-    "min-h-[34px] inline-flex items-center justify-center gap-[7px] px-[11px] py-[6px] border border-[#3b3346] rounded-lg bg-[#191520] text-[13px] font-[550] cursor-pointer hover:border-[#a58acb] disabled:cursor-default disabled:opacity-55";
+    "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#3b3346] rounded-lg bg-[#191520] text-[13px] font-[550] cursor-pointer hover:border-[#a58acb] disabled:cursor-default disabled:opacity-55";
   const btnPrimary =
-    "min-h-[34px] inline-flex items-center justify-center gap-[7px] px-[11px] py-[6px] border border-[#dfccff] rounded-lg bg-[#dfccff] text-[#201334] text-[13px] font-[550] cursor-pointer disabled:cursor-default disabled:opacity-55";
+    "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#dfccff] rounded-lg bg-[#dfccff] text-[#201334] text-[13px] font-[550] cursor-pointer disabled:cursor-default disabled:opacity-55";
   const input =
-    "py-[8px] px-[9px] border border-[#3b3048] rounded-lg bg-[#0e0b14] text-[#f1edf7] text-[13px]";
+    "py-2 px-2.25 border border-[#3b3048] rounded-lg bg-[#0e0b14] text-[#f1edf7] text-[13px]";
 
   return (
     /* studio-shell */
@@ -214,7 +214,7 @@ export default function Dashboard() {
       <StudioHeader />
 
       {/* studio-grid */}
-      <div className="studio-grid grid [grid-template-columns:224px_minmax(0,1fr)] min-h-[calc(100vh-66px)]">
+      <div className="studio-grid grid grid-cols-[224px_minmax(0,1fr)] min-h-[calc(100vh-66px)]">
         {/* studio-sidebar */}
         <aside className="min-w-0 p-[19px_14px] border-r border-[#292431] bg-[#0d0b12]">
           <div className="flex items-center justify-between gap-3">
@@ -222,7 +222,7 @@ export default function Dashboard() {
             <h2 className="text-[13px] font-[650]">Projects</h2>
             {/* studio-icon (smaller variant of btn) */}
             <button
-              className="min-h-[28px] inline-flex items-center justify-center gap-[7px] px-[6px] py-[3px] border border-[#3b3346] rounded-lg bg-[#191520] text-[13px] font-[550] cursor-pointer hover:border-[#a58acb] disabled:cursor-default disabled:opacity-55"
+              className="min-h-7 inline-flex items-center justify-center gap-1.75 px-1.5 py-0.75 border border-[#3b3346] rounded-lg bg-[#191520] text-[13px] font-[550] cursor-pointer hover:border-[#a58acb] disabled:cursor-default disabled:opacity-55"
               aria-label="New project"
               disabled={working || building}
               onClick={() => setNewProject((open) => !open)}
@@ -254,7 +254,7 @@ export default function Dashboard() {
               /* studio-project — hover/active handled by globals.css */
               <button
                 key={item.id}
-                className="studio-project flex items-center gap-[9px] min-w-0 p-[9px] border border-transparent rounded-lg text-left text-[13px] cursor-pointer disabled:cursor-default disabled:opacity-55"
+                className="studio-project flex items-center gap-2.25 min-w-0 p-2.25 border border-transparent rounded-lg text-left text-[13px] cursor-pointer disabled:cursor-default disabled:opacity-55"
                 aria-current={project?.id === item.id ? "page" : undefined}
                 disabled={working || building}
                 onClick={() => select(item.id)}
@@ -272,7 +272,7 @@ export default function Dashboard() {
           />
           {/* studio-reference */}
           <a
-            className="flex items-center gap-[5px] mt-[14px] text-[12px] text-[#b8a4d1]"
+            className="flex items-center gap-1.25 mt-3.5 text-[12px] text-[#b8a4d1]"
             href="https://developers.stellar.org/"
             target="_blank"
             rel="noreferrer"
@@ -282,11 +282,11 @@ export default function Dashboard() {
         </aside>
 
         {/* studio-main */}
-        <main className="min-w-0 w-full max-w-[1500px] p-[clamp(16px,3vw,34px)]">
+        <main className="min-w-0 w-full max-w-375 p-[clamp(16px,3vw,34px)]">
           {error && (
             /* studio-alert */
             <div
-              className="border border-[#633449] bg-[#211323] rounded-lg p-[10px] mb-[14px] text-[#ffd1e1] text-[13px]"
+              className="border border-[#633449] bg-[#211323] rounded-lg p-2.5 mb-3.5 text-[#ffd1e1] text-[13px]"
               role="alert"
             >
               {error}
@@ -294,9 +294,9 @@ export default function Dashboard() {
           )}
           {!project ? (
             /* studio-empty */
-            <div className="grid min-h-[270px] place-content-center justify-items-center gap-[9px] p-[24px] text-center">
+            <div className="grid min-h-67.5 place-content-center justify-items-center gap-2.25 p-6 text-center">
               <Box size={29} className="text-[#b49add]" />
-              <h1 className="text-[clamp(23px,3.5vw,37px)] font-[650] tracking-[-0.045em] [overflow-wrap:anywhere]">
+              <h1 className="text-[clamp(23px,3.5vw,37px)] font-[650] tracking-[-0.045em] wrap-anywhere">
                 Your workspace
               </h1>
               <p className="text-[13px] text-[#b7aebf]">
@@ -308,9 +308,9 @@ export default function Dashboard() {
           ) : (
             <>
               {/* studio-heading */}
-              <div className="flex justify-between items-center gap-[12px] mb-[19px]">
+              <div className="flex justify-between items-center gap-3 mb-4.75">
                 <div>
-                  <h1 className="text-[clamp(23px,3.5vw,37px)] font-[650] tracking-[-0.045em] [overflow-wrap:anywhere]">
+                  <h1 className="text-[clamp(23px,3.5vw,37px)] font-[650] tracking-[-0.045em] wrap-anywhere">
                     {project.name}
                   </h1>
                   <p className="text-[13px] text-[#b7aebf]">
@@ -319,7 +319,7 @@ export default function Dashboard() {
                 </div>
                 {/* studio-status — data-state variants handled by globals.css */}
                 <span
-                  className="studio-status inline-flex items-center gap-[7px] border border-[#392e4d] rounded-[7px] text-[#d7c3ff] px-[9px] py-[7px] text-[12px] whitespace-nowrap"
+                  className="studio-status inline-flex items-center gap-1.75 border border-[#392e4d] rounded-[7px] text-[#d7c3ff] px-2.25 py-1.75 text-[12px] whitespace-nowrap"
                   data-state={project.status}
                   role="status"
                 >
@@ -328,12 +328,12 @@ export default function Dashboard() {
               </div>
 
               {/* studio-content — responsive col breakpoint in globals.css */}
-              <div className="studio-content grid [grid-template-columns:minmax(238px,0.7fr)_minmax(0,1.4fr)] gap-[15px]">
+              <div className="studio-content grid grid-cols-[minmax(238px,0.7fr)_minmax(0,1.4fr)] gap-3.75">
                 {/* studio-controls */}
-                <section className="min-w-0 border border-[#302739] rounded-xl bg-[#110e17] p-[15px] grid gap-[15px] content-start">
+                <section className="min-w-0 border border-[#302739] rounded-xl bg-[#110e17] p-3.75 grid gap-3.75 content-start">
                   {/* studio-controls form */}
                   <form
-                    className="grid items-start gap-[10px]"
+                    className="grid items-start gap-2.5"
                     onSubmit={(event) => {
                       event.preventDefault();
                       update("agent");
@@ -341,7 +341,7 @@ export default function Dashboard() {
                   >
                     {/* studio-controls form label */}
                     <label
-                      className="flex items-center gap-[8px] text-[14px] font-[650]"
+                      className="flex items-center gap-2 text-[14px] font-[650]"
                       htmlFor="studio-prompt"
                     >
                       <Sparkles size={16} /> Build with AI
@@ -372,7 +372,7 @@ export default function Dashboard() {
                   </form>
 
                   {/* studio-actions */}
-                  <div className="flex flex-wrap gap-[7px]">
+                  <div className="flex flex-wrap gap-1.75">
                     <button
                       className={btn}
                       disabled={working || building || !changed}
@@ -397,7 +397,7 @@ export default function Dashboard() {
 
                   {project.wasm_hash && !changed && (
                     /* studio-artifact */
-                    <div className="border-t border-[#302739] pt-[13px] grid gap-[8px] justify-items-start">
+                    <div className="border-t border-[#302739] pt-3.25 grid gap-2 justify-items-start">
                       <h2 className="text-[13px] font-[650]">Verified Wasm</h2>
                       <p
                         className="max-w-full truncate font-mono text-xs text-neutral-400"
@@ -424,12 +424,12 @@ export default function Dashboard() {
                   {/* studio-tabs — aria-pressed active style in globals.css */}
                   <nav
                     aria-label="Workspace views"
-                    className="studio-tabs flex items-center gap-[6px] p-[9px] border-b border-[#302739]"
+                    className="studio-tabs flex items-center gap-1.5 p-2.25 border-b border-[#302739]"
                   >
                     {tabs.map(({ id, label, icon: Icon }) => (
                       <button
                         key={id}
-                        className="flex items-center gap-[5px] px-[9px] py-[7px] text-[13px] rounded-[6px] text-[#b8a8ca] cursor-pointer"
+                        className="flex items-center gap-1.25 px-2.25 py-1.75 text-[13px] rounded-md text-[#b8a8ca] cursor-pointer"
                         aria-pressed={tab === id}
                         onClick={() => setTab(id)}
                       >
@@ -441,7 +441,7 @@ export default function Dashboard() {
                   {tab === "code" && (
                     <>
                       {/* studio-file-bar */}
-                      <div className="flex items-center gap-[6px] px-[13px] py-[9px] border-b border-[#302739]">
+                      <div className="flex items-center gap-1.5 px-3.25 py-2.25 border-b border-[#302739]">
                         <FileCode2 size={16} />
                         <select
                           className="bg-[#171220] text-[#eee5f9] font-mono text-[13px] border-0"
@@ -461,7 +461,7 @@ export default function Dashboard() {
                       </div>
                       {/* studio-editor */}
                       <textarea
-                        className="w-full min-h-[410px] p-[14px] bg-[#0e0c13] rounded-b-xl text-[#e8d9ff] font-mono text-[13px] leading-[1.55]"
+                        className="w-full min-h-102.5 p-3.5 bg-[#0e0c13] rounded-b-xl text-[#e8d9ff] font-mono text-[13px] leading-[1.55]"
                         aria-label={`Edit ${file}`}
                         spellCheck={false}
                         value={source[file] ?? ""}
@@ -476,7 +476,7 @@ export default function Dashboard() {
                   {tab === "logs" && (
                     /* studio-logs */
                     <pre
-                      className="w-full min-h-[410px] p-[14px] bg-[#0e0c13] rounded-b-xl text-[#e8d9ff] font-mono text-[13px] leading-[1.55] whitespace-pre-wrap [overflow-wrap:anywhere] max-h-[670px] overflow-y-auto"
+                      className="w-full min-h-102.5 p-3.5 bg-[#0e0c13] rounded-b-xl text-[#e8d9ff] font-mono text-[13px] leading-[1.55] whitespace-pre-wrap wrap-anywhere max-h-167.5 overflow-y-auto"
                       aria-live="polite"
                     >
                       {building
@@ -491,7 +491,7 @@ export default function Dashboard() {
                       <>
                         {changed && (
                           /* studio-preview-note */
-                          <p className="px-[10px] py-[6px] text-[#ecd3a6] text-[12px]">
+                          <p className="px-2.5 py-1.5 text-[#ecd3a6] text-[12px]">
                             Showing the last built preview. Build again to see
                             your changes.
                           </p>
@@ -501,17 +501,17 @@ export default function Dashboard() {
                           title="Generated application preview"
                           sandbox="allow-scripts"
                           referrerPolicy="no-referrer"
-                          className="block border-0 rounded-b-xl w-full h-[440px] bg-[#f3effa]"
+                          className="block border-0 rounded-b-xl w-full h-110 bg-[#f3effa]"
                           srcDoc={PREVIEW_HEADER + project.preview}
                         />
                       </>
                     ) : (
                       /* studio-empty (reused) */
-                      <div className="grid min-h-[270px] place-content-center justify-items-center gap-[9px] p-[24px] text-center">
+                      <div className="grid min-h-67.5 place-content-center justify-items-center gap-2.25 p-6 text-center">
                         <Box size={26} className="text-[#b49add]" />
                         <h2 className="text-[13px] font-[650]">Application preview</h2>
                         <p className="text-[13px] text-[#b7aebf]">
-                          Run a build to preview the project's HTML, CSS and
+                          Run a build to preview the project&apos;s HTML, CSS and
                           JavaScript here.
                         </p>
                       </div>
