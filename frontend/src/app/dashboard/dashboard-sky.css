@@ -85,12 +85,24 @@
   to { opacity: 0.58; }
 }
 
+.studio-build-moon {
+  background: center / contain no-repeat url("/studio-moon.webp");
+  filter: drop-shadow(0 0 3px #ba88f5b0);
+  animation: studio-build-moon-rock 1.6s ease-in-out infinite alternate;
+}
+
+@keyframes studio-build-moon-rock {
+  from { transform: translateX(-2px) rotate(-18deg); }
+  to { transform: translateX(2px) rotate(18deg); }
+}
+
 @media (max-width: 720px) {
   .dashboard-sky-position { --moon-start-y: 43%; }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .dashboard-sky-stars { animation: none; }
+  .dashboard-sky-stars,
+  .studio-build-moon { animation: none; }
   .dashboard-sky-position,
   .dashboard-sky-moon { transition: none; }
 }
