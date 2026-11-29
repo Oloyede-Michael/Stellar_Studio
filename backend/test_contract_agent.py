@@ -1,11 +1,16 @@
 import json
+import subprocess
+import sys
 import unittest
 from io import BytesIO
 from unittest.mock import Mock, patch
 from urllib.error import HTTPError
 
-from contract_agent import AgentBuildError, ModelBadRequest, ModelEndpoint, build_contract
-from contract_runtime import BuildResult, Stage, TEMPLATES, read_template
+from modal.exception import Error as ModalError
+
+from acceptance_policy import CROWDFUNDING, project_suite
+from contract_agent import AgentBuildError, ModelBadRequest, ModelEndpoint, build_contract, build_output, repair_context
+from contract_runtime import CAPTURE_COMMAND_OUTPUT, BuildResult, Stage, TEMPLATES, UserRuntimes, read_template
 
 
 def tool(name, arguments, call_id):
@@ -23,6 +28,7 @@ class AgentTests(unittest.TestCase):
         self.runtime.read_source.side_effect = self.sources.__getitem__
         self.runtime.replace_source.side_effect = self.sources.__setitem__
         self.runtime.build_and_test.return_value = BuildResult(Stage(0, ""), wasm=b"wasm")
+        self.runtime.test_contract.return_value = Stage(0, "")
         self.endpoint = Mock()
 
     def test_template_prompt_calls_workspace_build_without_inference(self):
@@ -97,6 +103,125 @@ class AgentTests(unittest.TestCase):
         self.assertIn(diagnostics, requests[3][1]["content"])
         self.assertIn("Reviewing contract test errors", activity)
         self.assertIn("Retrying with a fresh model context", activity)
+
+    def test_repairs_continue_past_old_turn_limit_with_compiler_context(self):
+        diagnostics = "error[E0515]: cannot return value referencing local variable `invoke`\n  --> src/test.rs:1:1\n  | MockAuth"
+        failed = BuildResult(Stage(0, ""), tests=Stage(1, diagnostics))
+        passed = BuildResult(Stage(0, ""), tests=Stage(0, ""), wasm=b"wasm")
+        self.runtime.build_and_test.side_effect = [failed, passed]
+        self.runtime.test_contract.side_effect = [failed.tests] * 9 + [passed.tests]
+        turns = []
+        for attempt in range(11):
+            turns.extend([
+                {"tool_calls": [tool("replace_source", {
+                    "path": "src/test.rs", "source": f"// repair {attempt}",
+                }, f"edit-{attempt}")]},
+                {"tool_calls": [tool("build_and_test", {}, f"check-{attempt}")]},
+            ])
+        self.endpoint.next_message.side_effect = turns
+        result = build_contract("Fix the nested token authorization test.", self.runtime, self.endpoint)
+        self.assertEqual("// repair 10", result.sources["src/test.rs"])
+        self.assertEqual(22, self.endpoint.next_message.call_count)
+        retry = self.endpoint.next_message.call_args_list[4]
+        self.assertTrue(retry.kwargs["think"])
+        self.assertIn("The same error survived", retry.args[0][1]["content"])
+        self.assertIn("Move the mock_auths call into the helper", retry.args[0][1]["content"])
+        self.assertIn("Current src/test.rs around line 1", retry.args[0][1]["content"])
+        self.assertEqual(2, self.runtime.build_and_test.call_count)
+
+    def test_passing_contract_keeps_running_while_requested_preview_is_starter(self):
+        def write(path, source):
+            return tool("replace_source", {"path": path, "source": source}, path)
+
+        self.endpoint.next_message.side_effect = [
+            {"tool_calls": [write("src/lib.rs", "contract"), write("src/test.rs", "tests"),
+                            tool("build_and_test", {}, "intermediate")]},
+            {"tool_calls": [write("preview/index.html", "markup"), write("preview/app.js", "script"),
+                            tool("build_and_test", {}, "final")]},
+        ]
+        result = build_contract("Build a crowdfunding dApp.", self.runtime, self.endpoint)
+        followup = self.endpoint.next_message.call_args_list[1].args[0]
+        remaining = json.loads(next(message["content"] for message in followup
+                                    if message.get("tool_call_id") == "intermediate"))["remaining_work"]
+        self.assertIn("preview/index.html, preview/app.js", remaining)
+        self.assertEqual("script", result.sources["preview/app.js"])
+        self.assertEqual(2, self.runtime.build_and_test.call_count)
+
+    def test_independent_browser_failure_returns_to_agent_for_repair(self):
+        broken = "const pledge = 10; pledge();"
+        fixed = "function pledge() {} pledge();"
+        failing = BuildResult(Stage(0, ""), tests=Stage(0, ""), acceptance_contract=Stage(0, ""),
+                              acceptance_browser=Stage(1, "Preview JavaScript failed: pledge is not a function"))
+        passing = BuildResult(Stage(0, ""), tests=Stage(0, ""), acceptance_contract=Stage(0, ""),
+                              acceptance_browser=Stage(0, ""), wasm=b"wasm")
+        self.runtime.build_and_test.side_effect = [failing, passing]
+        self.endpoint.next_message.side_effect = [
+            {"tool_calls": [tool("replace_source", {"path": "preview/app.js", "source": broken}, "write"),
+                            tool("build_and_test", {}, "verify")]},
+            {"tool_calls": [tool("edit_source", {"path": "preview/app.js", "old": broken, "new": fixed}, "fix"),
+                            tool("build_and_test", {}, "recheck")]},
+        ]
+        result = build_contract("Fix the preview controls.", self.runtime, self.endpoint,
+                                acceptance_profile=CROWDFUNDING)
+        self.assertIn("pledge is not a function", self.endpoint.next_message.call_args_list[1].args[0][1]["content"])
+        self.assertEqual(fixed, result.sources["preview/app.js"])
+        for call in self.runtime.build_and_test.call_args_list:
+            self.assertEqual(CROWDFUNDING, call.kwargs["acceptance_profile"])
+
+    def test_crowdfunding_suite_selected_from_request_or_existing_contract(self):
+        self.assertIsNone(project_suite("Build an account counter.", self.sources))
+        self.assertEqual(CROWDFUNDING, project_suite("Build LaunchJar.", self.sources))
+        self.sources["src/lib.rs"] = "fn create_campaign() {} fn pledge() {} fn claim_refund() {}"
+        self.assertEqual(CROWDFUNDING, project_suite("", self.sources))
+
+    def test_app_preview_does_not_finish_before_contract_and_tests(self):
+        self.endpoint.next_message.side_effect = [
+            {"tool_calls": [tool("replace_source", {
+                "path": "preview/index.html", "source": "<main>LaunchJar</main>",
+            }, "markup"), tool("build_and_test", {}, "verify")]},
+            *([{}] * 10),
+        ]
+        with self.assertRaisesRegex(AgentBuildError, r"src/lib\.rs, src/test\.rs") as error:
+            build_contract("Build a crowdfunding dApp.", self.runtime, self.endpoint)
+        self.assertEqual("<main>LaunchJar</main>", error.exception.sources["preview/index.html"])
+        self.assertEqual(1, self.runtime.build_and_test.call_count)
+
+    def test_runtime_failure_retains_previous_successful_edits(self):
+        original_tests = self.sources["src/test.rs"]
+        self.runtime.replace_source.side_effect = [None, ModalError("Sandbox unavailable")]
+        self.endpoint.next_message.return_value = {"tool_calls": [
+            tool("replace_source", {"path": "src/lib.rs", "source": "revised contract"}, "contract"),
+            tool("replace_source", {"path": "src/test.rs", "source": "unsaved tests"}, "tests"),
+        ]}
+        with self.assertRaisesRegex(AgentBuildError, "latest draft was saved") as error:
+            build_contract("Update the contract.", self.runtime, self.endpoint)
+        self.assertEqual("revised contract", error.exception.sources["src/lib.rs"])
+        self.assertEqual(original_tests, error.exception.sources["src/test.rs"])
+
+    def test_hosted_runtime_can_stay_alive_during_long_inference(self):
+        with patch("contract_runtime.modal.Sandbox.create") as create:
+            UserRuntimes(idle_timeout=None).open(user_id="user", project_id="project")
+        self.assertIsNone(create.call_args.kwargs["idle_timeout"])
+        self.assertEqual(1800, create.call_args.kwargs["timeout"])
+        self.assertTrue(create.call_args.kwargs["block_network"])
+
+    def test_compiler_feedback_keeps_errors_before_repeated_trait_diagnostics(self):
+        root = "error: enum variant Pledge has unsupported named fields\n  --> src/lib.rs:11:5\n"
+        followon = "error[E0277]: Key does not implement TryFromVal\n  --> src/lib.rs:200:10\n" + "detail " * 110 + "\n"
+        tail = "error[E0599]: no method named `contract_id`\n  --> src/lib.rs:216:36\n"
+        log = root + followon * 90 + "\n" + tail
+        capture = subprocess.run([sys.executable, "-c", CAPTURE_COMMAND_OUTPUT], input=log.encode(),
+                                 capture_output=True, check=True).stdout.decode().replace("\r\n", "\n")
+        self.assertIn(root, capture)
+        self.assertIn(tail, capture)
+        self.assertLess(len(capture), 66_000)
+        diagnostics = build_output(BuildResult(Stage(101, capture)))
+        self.assertIn(root.rstrip(), diagnostics["log"])
+        self.assertEqual(diagnostics["log"].count("Key does not implement TryFromVal"), 1)
+        self.assertIn(tail.rstrip(), diagnostics["log"])
+        context = repair_context(diagnostics, {"src/lib.rs": "#[contracttype]"})
+        self.assertIn("current_contract_address()", context)
+        self.assertIn("Pledge((u32, Address))", context)
 
     def test_rejected_context_returns_a_safe_user_facing_error(self):
         endpoint = ModelEndpoint("https://model.example/v1", "stella-studio-qwen")
