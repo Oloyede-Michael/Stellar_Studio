@@ -89,6 +89,10 @@ image = (
     .add_local_dir(STARTER / "preview", f"{PROJECT}/preview", copy=True)
     .run_commands(f"cd {PROJECT} && cargo fetch --locked")
     .env({"CARGO_NET_OFFLINE": "true", "CARGO_BUILD_JOBS": "2"})
+    .run_commands(
+        f"cd {PROJECT} && stellar contract build --locked --out-dir /tmp/stella-image-build",
+        f"cd {PROJECT} && cargo test --lib --locked --offline --no-run",
+    )
 )
 
 
