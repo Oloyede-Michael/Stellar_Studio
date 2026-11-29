@@ -1,0 +1,11 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f8f5fc; color: #26183a; font: 16px/1.5 system-ui, sans-serif; }
+main { max-width: 35rem; margin: 1.5rem auto; padding: 1.5rem; }
+h1 { margin: 0 0 .25rem; }
+label { display: grid; gap: .25rem; margin: 1rem 0; }
+button, input, select { font: inherit; border: 1px solid #745a9b; border-radius: .45rem; padding: .5rem .75rem; }
+button { background: #573582; color: white; cursor: pointer; }
+output { font-size: 2rem; font-weight: 700; }
+li { margin-block: .6rem; }
+li button { margin-inline-start: .75rem; }
+:focus-visible { outline: 2px solid #573582; outline-offset: 3px; }

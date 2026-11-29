@@ -7,7 +7,7 @@ from threading import Thread
 
 import modal
 
-from contract_runtime import STARTER, UserRuntimes, image as sandbox_image
+from contract_runtime import STARTER, TEMPLATE_ROOT, UserRuntimes, image as sandbox_image
 from studio_server import Handler, Studio, run_build
 
 APP_NAME = "stella-studio-api"
@@ -26,6 +26,7 @@ def with_workspace_sources(base):
         .add_local_python_source("contract_runtime", "contract_agent", "stellar_reference", "studio_server")
         .add_local_dir(STARTER, "/root/contracts/starter",
                        ignore=["target/**", "**/__pycache__/**", ".env*"])
+        .add_local_dir(TEMPLATE_ROOT, "/root/contracts/templates", ignore=["**/__pycache__/**", ".env*"])
         .add_local_dir(Path(__file__).resolve().parent / "docs" / "stellar", "/root/docs/stellar")
     )
 
