@@ -2,10 +2,11 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { ArrowRight, FolderOpen } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import { StudioHeader } from "@/components/StudioHeader";
 import {
   groups,
+  StudioHomeLink,
   StudioToolsMenu,
   toolLink,
   tools,
@@ -59,6 +60,7 @@ function ToolView({
                   key={tool}
                   className="flex justify-between items-center gap-1.5 px-1.25 py-1.75 text-[#d6c9e1] text-[13px]"
                   href={toolLink(tool)}
+                  data-sky-target=""
                   scroll={false}
                   onClick={() => choose(tool)}
                 >
@@ -105,7 +107,7 @@ function ToolView({
             to review the Wasm upload and contract creation.
           </p>
           <Button asChild variant="primary" className="w-fit">
-            <Link href="/dashboard">
+            <Link href="/dashboard" data-sky-target="">
               Open projects <ArrowRight size={15} />
             </Link>
           </Button>
@@ -134,27 +136,20 @@ export default function ToolsPage() {
 
   return (
     /* studio-shell */
-    <div className="studio-shell min-h-screen bg-[#09080c] text-[#f1edf7]">
+    <div className="studio-shell min-h-screen text-[#f1edf7]">
       <StudioHeader />
       {/* studio-grid */}
       <div className="studio-grid grid grid-cols-[224px_minmax(0,1fr)] min-h-[calc(100vh-66px)]">
         {/* studio-sidebar */}
-        <aside className="min-w-0 p-[19px_14px] border-r border-[#292431] bg-[#0d0b12]">
-          {/* studio-project */}
-          <Link
-            className="studio-project flex items-center gap-2.25 min-w-0 p-2.25 border border-transparent rounded-lg text-[13px] cursor-pointer"
-            href="/dashboard"
-          >
-            <FolderOpen size={16} className="shrink-0 text-[#a993c9]" />
-            Projects
-          </Link>
+        <aside className="studio-sidebar min-w-0 p-[19px_14px] border-r border-[#292431] bg-[#0d0b12] max-[720px]:max-h-[24vh] max-[720px]:overflow-y-auto max-[720px]:[scrollbar-width:thin]">
+          <StudioHomeLink />
           <StudioToolsMenu current={id} choose={choose} />
         </aside>
         {/* studio-main */}
         <main className="min-w-0 w-full max-w-375 p-[clamp(16px,3vw,34px)]">
           {/* studio-heading */}
           <div className="flex justify-between items-center gap-3 mb-4.75">
-            <div>
+            <div className="min-w-0">
               <h1 className="text-[clamp(23px,3.5vw,37px)] font-[650] tracking-[-0.045em] wrap-anywhere">
                 {tools[id].title}
               </h1>

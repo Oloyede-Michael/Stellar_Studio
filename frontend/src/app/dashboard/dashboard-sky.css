@@ -1,0 +1,84 @@
+.dashboard-sky {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse at 82% 20%, #241339 0%, transparent 55%),
+    radial-gradient(ellipse at 30% 82%, #160f23 0%, transparent 50%);
+}
+
+.dashboard-sky-stars {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 23% 21%, #e9d9ff 1px, transparent 2px),
+    radial-gradient(circle at 35% 73%, #b9a8ed 0.8px, transparent 2px),
+    radial-gradient(circle at 39% 36%, #d9c5ff 1px, transparent 2px),
+    radial-gradient(circle at 45% 87%, #b9a8ed 1px, transparent 2px),
+    radial-gradient(circle at 49% 17%, #ad8de7 1px, transparent 2px),
+    radial-gradient(circle at 52% 57%, #d9c5ff 1px, transparent 2px),
+    radial-gradient(circle at 58% 26%, #e9d9ff 1px, transparent 2.5px),
+    radial-gradient(circle at 61% 79%, #ad8de7 1px, transparent 2px),
+    radial-gradient(circle at 69% 15%, #c0a7f2 1.25px, transparent 2.5px),
+    radial-gradient(circle at 73% 38%, #b9a8ed 1px, transparent 2px),
+    radial-gradient(circle at 76% 68%, #e9d9ff 1px, transparent 2px),
+    radial-gradient(circle at 83% 85%, #b9a8ed 1px, transparent 2px),
+    radial-gradient(circle at 87% 20%, #e9d9ff 1.5px, transparent 3px),
+    radial-gradient(circle at 93% 56%, #ad8de7 1px, transparent 2px),
+    radial-gradient(circle at 96% 33%, #c0a7f2 1px, transparent 2px),
+    radial-gradient(circle at 97% 77%, #e9d9ff 1px, transparent 2px);
+  opacity: 0.43;
+  animation: dashboard-sky-twinkle 8s ease-in-out infinite alternate;
+}
+
+.dashboard-sky-position {
+  position: absolute;
+  left: var(--moon-x, 82%);
+  top: var(--moon-y, var(--moon-start-y, 26%));
+  width: clamp(116px, 18vw, 214px);
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  transition: left 780ms cubic-bezier(0.24, 0.8, 0.25, 1),
+    top 780ms cubic-bezier(0.24, 0.8, 0.25, 1);
+}
+
+.dashboard-sky-orbit,
+.dashboard-sky-orbit::after {
+  position: absolute;
+  inset: 0;
+  border: 1px solid #b990ed26;
+  border-radius: 50%;
+  transform: rotate(-23deg) scale(2.1, 0.74);
+}
+
+.dashboard-sky-orbit::after {
+  content: "";
+  transform: scale(1.35);
+}
+
+.dashboard-sky-moon {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: center / contain no-repeat url("/studio-moon.webp");
+  filter: drop-shadow(0 0 26px #a856ec90);
+  opacity: 0.62;
+  rotate: var(--moon-roll, 0deg);
+  transition: rotate 780ms cubic-bezier(0.24, 0.8, 0.25, 1);
+}
+
+@keyframes dashboard-sky-twinkle {
+  from { opacity: 0.32; }
+  to { opacity: 0.58; }
+}
+
+@media (max-width: 720px) {
+  .dashboard-sky-position { --moon-start-y: 43%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .dashboard-sky-stars { animation: none; }
+  .dashboard-sky-position,
+  .dashboard-sky-moon { transition: none; }
+}

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   ArrowUpRight,
   Box,
@@ -14,8 +14,9 @@ import {
   Terminal,
 } from "lucide-react";
 import { StudioHeader } from "@/components/StudioHeader";
-import { StudioToolsMenu } from "@/components/StudioToolsMenu";
+import { StudioHomeLink, StudioToolsMenu } from "@/components/StudioToolsMenu";
 import { ContractDeployment } from "@/components/ContractDeployment";
+import { DashboardHome } from "@/components/dashboard/DashboardHome";
 import { Button } from "@/components/ui/button";
 import { Input, Textarea, inputVariants } from "@/components/ui/input";
 import {
@@ -43,6 +44,8 @@ type Tab = (typeof tabs)[number]["id"];
 export default function Dashboard() {
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [project, setProject] = useState<Project | null>(null);
+  const [home, setHome] = useState(true);
+  const projectHeading = useRef<HTMLHeadingElement>(null);
   const [source, setSource] = useState<Record<string, string>>({});
   const [agentEnabled, setAgentEnabled] = useState(false);
   const [working, setWorking] = useState(true);
@@ -87,12 +90,6 @@ export default function Dashboard() {
         setProjects(workspace.projects);
         setAgentEnabled(workspace.agent_enabled);
         setTemplates(workspace.templates ?? []);
-        if (workspace.projects[0]) {
-          const next = await workspaceRequest<Project>(
-            `/projects/${workspace.projects[0].id}`,
-          );
-          if (active) receive(next);
-        } else setNewProject(true);
       } catch (failure) {
         if (active)
           setError(
@@ -111,6 +108,10 @@ export default function Dashboard() {
   }, []);
 
   const projectId = project?.id;
+  useEffect(() => {
+    if (!home) projectHeading.current?.focus();
+  }, [home, projectId]);
+
   useEffect(() => {
     if (!projectId || !building) return;
     let active = true;
@@ -153,22 +154,31 @@ export default function Dashboard() {
     }
   }
 
+  function openProject(next: Project) {
+    receive(next);
+    setFile("src/lib.rs");
+    setTab("preview");
+    setPrompt("");
+    setShowDeploy(false);
+    setHome(false);
+  }
+
   function select(id: string) {
+    if (id === project?.id) {
+      setHome(false);
+      return;
+    }
     if (
       changed &&
       !window.confirm("Switch projects and discard unsaved edits?")
     )
       return;
     void perform(async () => {
-      receive(await workspaceRequest<Project>(`/projects/${id}`));
-      setTab("preview");
-      setPrompt("");
-      setShowDeploy(false);
+      openProject(await workspaceRequest<Project>(`/projects/${id}`));
     });
   }
 
-  function create(event: FormEvent) {
-    event.preventDefault();
+  function createProject(projectName: string, id: string) {
     if (
       changed &&
       !window.confirm("Open the new project and discard unsaved edits?")
@@ -178,16 +188,22 @@ export default function Dashboard() {
       const created = await workspaceRequest<{ id: string }>(
         "/projects",
         "POST",
-        { name, template_id: templateId },
+        { name: projectName, template_id: id },
       );
-      receive(await workspaceRequest<Project>(`/projects/${created.id}`));
+      openProject(await workspaceRequest<Project>(`/projects/${created.id}`));
       setNewProject(false);
       setName("");
       setTemplateId("starter");
-      setPrompt("");
-      setShowDeploy(false);
-      setTab("preview");
     });
+  }
+
+  function create(event: FormEvent) {
+    event.preventDefault();
+    createProject(name, templateId);
+  }
+
+  function allowTools() {
+    return !changed || window.confirm("Leave the project with unsaved changes?");
   }
 
   function update(action: "save" | "build" | "agent") {
@@ -210,19 +226,22 @@ export default function Dashboard() {
 
   return (
     /* studio-shell */
-    <div className="studio-shell min-h-screen bg-[#09080c] text-[#f1edf7]">
+    <div className="studio-shell min-h-screen text-[#f1edf7]">
       <StudioHeader />
 
       {/* studio-grid */}
       <div className="studio-grid grid grid-cols-[224px_minmax(0,1fr)] min-h-[calc(100vh-66px)]">
         {/* studio-sidebar */}
-        <aside className="min-w-0 p-[19px_14px] border-r border-[#292431] bg-[#0d0b12]">
+        <aside className="studio-sidebar min-w-0 p-[19px_14px] border-r border-[#292431] bg-[#0d0b12] max-[720px]:max-h-[24vh] max-[720px]:overflow-y-auto max-[720px]:[scrollbar-width:thin]">
+          <StudioHomeLink current={home} open={() => setHome(true)} />
           <div className="flex items-center justify-between gap-3">
             {/* studio-sidebar h2 */}
             <h2 className="text-[13px] font-[650]">Projects</h2>
             <Button
               size="sm"
               aria-label="New project"
+              aria-expanded={newProject}
+              data-sky-target=""
               disabled={working || building}
               onClick={() => setNewProject((open) => !open)}
             >
@@ -278,7 +297,8 @@ export default function Dashboard() {
               <button
                 key={item.id}
                 className="studio-project flex items-center gap-2.25 min-w-0 p-2.25 border border-transparent rounded-lg text-left text-[13px] cursor-pointer disabled:cursor-default disabled:opacity-55"
-                aria-current={project?.id === item.id ? "page" : undefined}
+                aria-current={!home && project?.id === item.id ? "page" : undefined}
+                data-sky-target=""
                 disabled={working || building}
                 onClick={() => select(item.id)}
               >
@@ -287,12 +307,7 @@ export default function Dashboard() {
               </button>
             ))}
           </nav>
-          <StudioToolsMenu
-            allow={() =>
-              !changed ||
-              window.confirm("Leave the project with unsaved changes?")
-            }
-          />
+          <StudioToolsMenu allow={allowTools} />
           {/* studio-reference */}
           <a
             className="flex items-center gap-1.25 mt-3.5 text-[12px] text-[#b8a4d1]"
@@ -315,25 +330,20 @@ export default function Dashboard() {
               {error}
             </div>
           )}
-          {!project ? (
-            /* studio-empty */
-            <div className="grid min-h-67.5 place-content-center justify-items-center gap-2.25 p-6 text-center">
-              <Box size={29} className="text-[#b49add]" />
-              <h1 className="text-[clamp(23px,3.5vw,37px)] font-[650] tracking-[-0.045em] wrap-anywhere">
-                Your workspace
-              </h1>
-              <p className="text-[13px] text-[#b7aebf]">
-                {working
-                  ? "Loading your saved projects…"
-                  : "Create a project to build a contract and preview its interface."}
-              </p>
-            </div>
+          {home || !project ? (
+            <DashboardHome
+              templates={templates}
+              working={working}
+              building={building}
+              create={(template) => createProject(template.name, template.id)}
+              allowTools={allowTools}
+            />
           ) : (
             <>
               {/* studio-heading */}
               <div className="flex justify-between items-center gap-3 mb-4.75">
                 <div>
-                  <h1 className="text-[clamp(23px,3.5vw,37px)] font-[650] tracking-[-0.045em] wrap-anywhere">
+                  <h1 ref={projectHeading} tabIndex={-1} className="text-[clamp(23px,3.5vw,37px)] font-[650] tracking-[-0.045em] wrap-anywhere focus-visible:outline-hidden">
                     {project.name}
                   </h1>
                   <p className="text-[13px] text-[#b7aebf]">
