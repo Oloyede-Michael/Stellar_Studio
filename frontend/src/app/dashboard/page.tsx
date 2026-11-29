@@ -370,7 +370,7 @@ export default function Dashboard() {
                 </span>
               </div>
 
-              <section className="min-w-0 rounded-2xl border border-[#493857] bg-[#110e17]/95">
+              <section className="studio-glass min-w-0 rounded-2xl border border-[#b990ed]/25">
                 <form
                   className="grid gap-2.5 p-3.5 sm:p-4.5"
                   onSubmit={(event) => {
@@ -413,7 +413,7 @@ export default function Dashboard() {
               </section>
 
               {/* studio-output */}
-              <section className="min-w-0 border border-[#302739] rounded-xl bg-[#110e17]">
+              <section className="studio-glass min-w-0 border border-[#b990ed]/20 rounded-xl">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#302739] p-2.5">
                   <nav aria-label="Workspace views" className="studio-tabs flex flex-wrap items-center gap-1.5">
                     {tabs.map(({ id, label, icon: Icon }) => (
@@ -443,7 +443,7 @@ export default function Dashboard() {
                     <div className="flex items-center gap-1.5 px-3.25 py-2.25 border-b border-[#302739]">
                       <FileCode2 size={16} />
                       <select
-                        className="bg-[#171220] text-[#eee5f9] font-mono text-[13px] border-0"
+                        className="text-[#eee5f9] font-mono text-[13px] border-0"
                         aria-label="Workspace file"
                         value={file}
                         onChange={(event) => setFile(event.target.value)}
@@ -465,7 +465,7 @@ export default function Dashboard() {
                     </div>
                     {/* studio-editor */}
                     <textarea
-                      className="w-full min-h-102.5 p-3.5 bg-[#0e0c13] rounded-b-xl text-[#e8d9ff] font-mono text-[13px] leading-[1.55]"
+                      className="w-full min-h-102.5 p-3.5 rounded-b-xl text-[#e8d9ff] font-mono text-[13px] leading-[1.55]"
                       aria-label={`Edit ${file}`}
                       spellCheck={false}
                       value={source[file] ?? ""}
@@ -478,7 +478,7 @@ export default function Dashboard() {
                 )}
 
                 {tab === "logs" && (
-                  <div className="min-h-102.5 max-h-167.5 overflow-y-auto rounded-b-xl bg-[#0e0c13]">
+                  <div className="min-h-102.5 max-h-167.5 overflow-y-auto rounded-b-xl">
                     {(building || activity.length > 0) && (
                       <section aria-label="Build activity" className="border-b border-[#302739] px-4 py-3.5">
                         <h2 className="text-sm font-semibold">
@@ -554,7 +554,7 @@ export default function Dashboard() {
               )}
 
               {project.wasm_hash && !changed && (
-                <section className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#302739] bg-[#110e17] p-3.5">
+                <section className="studio-glass flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#b990ed]/20 p-3.5">
                   <div className="min-w-0 max-w-full">
                     <h2 className="text-[13px] font-semibold">Verified Wasm</h2>
                     <p className="truncate font-mono text-xs text-neutral-400" title={project.wasm_hash}>

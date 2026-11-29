@@ -237,7 +237,7 @@ export function ContractDeployment({
 
   return (
     /* studio-deployment */
-    <section className="mt-3.75 p-4.25 min-w-0 border border-[#302739] rounded-xl bg-[#110e17]">
+    <section className="studio-glass mt-3.75 p-4.25 min-w-0 border border-[#b990ed]/20 rounded-xl">
       {/* studio-deployment h3 */}
       <h3 className="mb-2.25 text-[15px] font-[650]">Deploy to Testnet</h3>
 

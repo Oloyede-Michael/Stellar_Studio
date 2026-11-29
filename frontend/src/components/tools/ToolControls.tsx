@@ -40,7 +40,7 @@ export function ToolForm<T extends ElementType = "div">({
   return (
     <Comp
       className={cn(
-        "grid gap-3.5 p-4.5 border border-[#302739] rounded-xl bg-[#110e17] max-w-218.75",
+        "studio-glass grid gap-3.5 p-4.5 border border-[#b990ed]/20 rounded-xl max-w-218.75",
         className,
       )}
       {...props}
@@ -206,7 +206,7 @@ export function Result({
           <Action run={copy}>Copy</Action>
         </div>
       </div>
-      <pre className="max-h-121.25 overflow-auto bg-[#0c0910] text-[#e2d2f3] border border-[#302739] rounded-lg p-3 whitespace-pre-wrap wrap-anywhere font-mono text-[12px] leading-[1.55]">
+      <pre className="max-h-121.25 overflow-auto text-[#e2d2f3] border rounded-lg p-3 whitespace-pre-wrap wrap-anywhere font-mono text-[12px] leading-[1.55]">
         {content}
       </pre>
     </section>
