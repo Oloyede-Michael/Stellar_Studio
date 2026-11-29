@@ -14,15 +14,13 @@ import { Action, Field, Result, useToolTask } from "./ToolControls";
 
 /* ─── Shared class strings ──────────────────────────────────────────────── */
 const toolForm =
-  "grid gap-[14px] p-[18px] border border-[#302739] rounded-xl bg-[#110e17] max-w-[875px]";
+  "grid gap-3.5 p-4.5 border border-[#302739] rounded-xl bg-[#110e17] max-w-218.75";
 const toolNote = "text-[#bcadc8] text-[13px] leading-[1.55]";
-const actions = "flex flex-wrap gap-[7px]";
-const btn =
-  "min-h-[34px] inline-flex items-center justify-center gap-[7px] px-[11px] py-[6px] border border-[#3b3346] rounded-lg bg-[#191520] text-[13px] font-[550] cursor-pointer hover:border-[#a58acb] disabled:cursor-default disabled:opacity-55";
+const actions = "flex flex-wrap gap-1.75";
 const btnPrimary =
-  "min-h-[34px] inline-flex items-center justify-center gap-[7px] px-[11px] py-[6px] border border-[#dfccff] rounded-lg bg-[#dfccff] text-[#201334] text-[13px] font-[550] cursor-pointer disabled:cursor-default disabled:opacity-55";
+  "min-h-8.5 inline-flex items-center justify-center gap-1.75 px-2.75 py-1.5 border border-[#dfccff] rounded-lg bg-[#dfccff] text-[#201334] text-[13px] font-[550] cursor-pointer disabled:cursor-default disabled:opacity-55";
 const fieldGrid =
-  "grid [grid-template-columns:repeat(auto-fit,minmax(208px,1fr))] gap-[10px]";
+  "grid grid-cols-[repeat(auto-fit,minmax(208px,1fr))] gap-2.5";
 
 export function AccountTools({
   tool,
