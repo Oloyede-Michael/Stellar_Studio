@@ -39,7 +39,7 @@ export function BrandLogo({
   return (
     <div className={`flex items-center gap-2.5 ${className}`}>
       <div
-        className="relative flex shrink-0 items-center justify-center rounded-md border border-white/[0.12] bg-[#0A0A0A]"
+        className="relative flex shrink-0 items-center justify-center rounded-md border border-white/12 bg-[#0A0A0A]"
         style={{ width: size + 10, height: size + 10 }}
       >
         <BrandIcon size={size} />
