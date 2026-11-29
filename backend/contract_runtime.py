@@ -21,6 +21,19 @@ SOURCE_PATHS = (
 )
 MAX_SOURCE_BYTES = 128 * 1024
 MAX_ARTIFACT_BYTES = 512 * 1024
+CAPTURE_COMMAND_OUTPUT = """
+import sys
+from collections import deque
+source = sys.stdin.buffer
+first = source.read(24 * 1024)
+tail = deque(maxlen=5)
+omitted = False
+for chunk in iter(lambda: source.read(8 * 1024), b''):
+    omitted |= len(tail) == tail.maxlen
+    tail.append(chunk)
+output = first + (b'\\n[Truncated middle of command output]\\n' if omitted else b'') + b''.join(tail)
+sys.stdout.write(output.decode('utf-8', errors='replace'))
+"""
 STARTER = Path(__file__).resolve().parent / "contracts" / "starter"
 TEMPLATE_ROOT = STARTER.parent / "templates"
 TEMPLATES = (
@@ -208,10 +221,10 @@ class ContractRuntime:
         return f"{PROJECT}/{path}"
 
     def _run(self, *args: str) -> Stage:
-        # Keep the last 64 KiB of compiler and test diagnostics.
+        # Keep the root diagnostics as well as the end of the command output.
         process = self._sandbox.exec(
-            "bash", "-o", "pipefail", "-c", '"$@" 2>&1 | tail -c 65536',
-            "stella-runner", *args, workdir=PROJECT, timeout=480,
+            "bash", "-o", "pipefail", "-c", 'capture="$1"; shift; "$@" 2>&1 | python -c "$capture"',
+            "stella-runner", CAPTURE_COMMAND_OUTPUT, *args, workdir=PROJECT, timeout=480,
         )
         log = process.stdout.read()
         return Stage(process.wait(), log)

@@ -148,8 +148,13 @@ def failed_build(sources, error):
 def build_log(build):
     if build is None:
         return ""
+    def excerpt(log):
+        if len(log) <= 28000:
+            return log
+        return log[:14000] + "\n[Truncated middle of build log]\n" + log[-14000:]
+
     return "\n\n".join(
-        f"{label}\n{stage.log[-28000:]}" for label, stage in (
+        f"{label}\n{excerpt(stage.log)}" for label, stage in (
             ("Contract build", build.build), ("Preview build", build.frontend), ("Contract tests", build.tests),
         ) if stage is not None
     )

@@ -30,6 +30,7 @@ APP_REQUEST = re.compile(r"\b(?:build|create|generate|implement)\s+[^.\n]{0,80}"
 PREVIEW_REQUEST = re.compile(r"\b(?:build|create|add|generate|implement)\s+[^.\n]{0,80}"
                              r"\b(?:browser preview|web interface)\b", re.IGNORECASE)
 RUST_LOCATION = re.compile(r"\b(src/(?:lib|test)\.rs):(\d+):\d+")
+RUST_ERROR = re.compile(r"(?m)^error(?:\[\w+\])?: .+$")
 AUTH_LIFETIME_HINT = (
     "MockAuth and MockAuthInvoke borrow the addresses, invocation and sub-invocations. "
     "Do not return an auth tree that borrows locals or annotate it as 'static. "
@@ -213,10 +214,24 @@ class AgentBuildError(RuntimeError):
         self.last_build = last_build
 
 
+def compact_diagnostics(log: str) -> str:
+    if len(log) <= 6500:
+        return log
+    errors = list(RUST_ERROR.finditer(log))
+    if not errors:
+        return log[-6500:]
+    unique = {}
+    for index, error in enumerate(errors):
+        end = errors[index + 1].start() if index + 1 < len(errors) else len(log)
+        unique.setdefault(error[0], log[error.start():min(error.start() + 750, end)].rstrip())
+    # Keep the first occurrence of each error so repeated trait failures do not hide their cause.
+    return "\n\n".join(list(unique.values())[:8])
+
+
 def build_output(build: "BuildResult") -> dict:
     for name, stage in (("contract build", build.build), ("preview build", build.frontend), ("contract test", build.tests)):
         if stage and stage.exit_code:
-            return {"failed_stage": name, "exit_code": stage.exit_code, "log": stage.log[-6500:]}
+            return {"failed_stage": name, "exit_code": stage.exit_code, "log": compact_diagnostics(stage.log)}
     return {"wasm_sha256": build.wasm_sha256}
 
 
@@ -238,6 +253,15 @@ def repair_context(diagnostics: dict, sources: dict[str, str]) -> str:
             excerpts.append("Nested transfer from Studio's verified Loan requests tests:\n" + transfer[0])
     if "E0599" in log and "`mint`" in log:
         excerpts.append("Mint test balances with StellarAssetClient. Use TokenClient for transfers and balances.")
+    if re.search(r"`(?:contract_id|get_contract_id)`", log) and "E0599" in log:
+        excerpts.append("Use env.current_contract_address() for the currently executing contract's Address.")
+    if "format argument must be a string literal" in log and "panic!" in log:
+        excerpts.append("Return Result<T, ContractError> and Err(ContractError::Variant) from the contract method "
+                        "to preserve typed contract errors. The Rust panic! macro is for formatted strings.")
+    if "Key" in log and "TryFromVal" in log and "#[contracttype]" in sources["src/lib.rs"]:
+        excerpts.append("Check the declaration of the storage key enum before fixing its call sites. "
+                        "Use tuple variants such as Campaign(u32) and Pledge((u32, Address)). "
+                        "#[contracttype] does not support struct-like enum variants with named fields.")
     return "\n\n".join(excerpts)
 
 

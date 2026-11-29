@@ -1,4 +1,6 @@
 import json
+import subprocess
+import sys
 import unittest
 from io import BytesIO
 from unittest.mock import Mock, patch
@@ -6,8 +8,8 @@ from urllib.error import HTTPError
 
 from modal.exception import Error as ModalError
 
-from contract_agent import AgentBuildError, ModelBadRequest, ModelEndpoint, build_contract
-from contract_runtime import BuildResult, Stage, TEMPLATES, UserRuntimes, read_template
+from contract_agent import AgentBuildError, ModelBadRequest, ModelEndpoint, build_contract, build_output, repair_context
+from contract_runtime import CAPTURE_COMMAND_OUTPUT, BuildResult, Stage, TEMPLATES, UserRuntimes, read_template
 
 
 def tool(name, arguments, call_id):
@@ -174,6 +176,24 @@ class AgentTests(unittest.TestCase):
         self.assertIsNone(create.call_args.kwargs["idle_timeout"])
         self.assertEqual(1800, create.call_args.kwargs["timeout"])
         self.assertTrue(create.call_args.kwargs["block_network"])
+
+    def test_compiler_feedback_keeps_errors_before_repeated_trait_diagnostics(self):
+        root = "error: enum variant Pledge has unsupported named fields\n  --> src/lib.rs:11:5\n"
+        followon = "error[E0277]: Key does not implement TryFromVal\n  --> src/lib.rs:200:10\n" + "detail " * 110 + "\n"
+        tail = "error[E0599]: no method named `contract_id`\n  --> src/lib.rs:216:36\n"
+        log = root + followon * 90 + "\n" + tail
+        capture = subprocess.run([sys.executable, "-c", CAPTURE_COMMAND_OUTPUT], input=log.encode(),
+                                 capture_output=True, check=True).stdout.decode().replace("\r\n", "\n")
+        self.assertIn(root, capture)
+        self.assertIn(tail, capture)
+        self.assertLess(len(capture), 66_000)
+        diagnostics = build_output(BuildResult(Stage(101, capture)))
+        self.assertIn(root.rstrip(), diagnostics["log"])
+        self.assertEqual(diagnostics["log"].count("Key does not implement TryFromVal"), 1)
+        self.assertIn(tail.rstrip(), diagnostics["log"])
+        context = repair_context(diagnostics, {"src/lib.rs": "#[contracttype]"})
+        self.assertIn("current_contract_address()", context)
+        self.assertIn("Pledge((u32, Address))", context)
 
     def test_rejected_context_returns_a_safe_user_facing_error(self):
         endpoint = ModelEndpoint("https://model.example/v1", "stella-studio-qwen")
