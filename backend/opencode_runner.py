@@ -5,8 +5,10 @@ import logging
 import re
 from secrets import token_urlsafe
 from collections.abc import Callable
-from time import monotonic
+from time import monotonic, sleep
+from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
+from urllib.request import HTTPRedirectHandler, Request, build_opener
 
 import modal
 import modal.experimental
@@ -14,13 +16,14 @@ from modal.exception import Error as ModalError
 from modal.stream_type import StreamType
 
 from contract_agent import (
-    APP_REQUEST, PREVIEW_REQUEST, AgentBuildError, AgentResult, ModelEndpoint,
+    APP_REQUEST, PREVIEW_REQUEST, RETRYABLE_MODEL_STATUS, AgentBuildError, AgentResult, ModelEndpoint,
     build_contract, build_output, repair_context, repair_sdk_compile_errors,
 )
 from contract_runtime import MAX_SOURCE_BYTES, PROJECT, SOURCE_PATHS, STARTER, TEMPLATES, ContractRuntime, read_template
 from stellar_reference import DOC_TOPICS, read_stellar_docs
 
 OPENCODE_VERSION = "2.4.3"
+MODEL_STARTUP_BUDGET = 300
 OPENCODE_BUDGET = 390
 MAX_DRAFT_ATTEMPTS = 3
 REPAIR_REQUEST = re.compile(r"\b(?:fix|repair|debug|failing|compile error|build error)\b", re.IGNORECASE)
@@ -140,6 +143,40 @@ def opencode_config(model: str) -> dict:
     }
 
 
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self, *args, **kwargs):
+        return None
+
+
+def wait_for_model(endpoint: ModelEndpoint, report: Callable[[str], None]) -> None:
+    """Start the scale-to-zero GPU and wait until the configured model is served."""
+    headers = {"Authorization": f"Bearer {endpoint.key}"} if endpoint.key else {}
+    request = Request(endpoint.base_url.rstrip("/") + "/models", headers=headers)
+    opener = build_opener(NoRedirect())
+    deadline = monotonic() + MODEL_STARTUP_BUDGET
+    warming = False
+    while (remaining := deadline - monotonic()) > 0:
+        try:
+            with opener.open(request, timeout=min(12, remaining)) as response:
+                models = json.load(response)["data"]
+            if endpoint.model not in {model["id"] for model in models}:
+                raise RuntimeError("The model endpoint did not list the configured Qwen model.")
+            return
+        except HTTPError as error:
+            error.close()
+            if error.code not in RETRYABLE_MODEL_STATUS:
+                raise RuntimeError(f"The model readiness check failed with HTTP {error.code}.") from error
+        except (TimeoutError, URLError):
+            pass
+        except (KeyError, TypeError, ValueError) as error:
+            raise RuntimeError("The model endpoint returned an invalid model list.") from error
+        if not warming:
+            warming = True
+            report("Waiting for the Qwen model to start")
+        sleep(max(0, min(5, deadline - monotonic())))
+    raise RuntimeError("Qwen did not become ready within five minutes.")
+
+
 def build_with_opencode(
     prompt: str, runtime: ContractRuntime, endpoint: ModelEndpoint, report: Callable[[str], None],
     *, acceptance_profile: str | None, modal_app: modal.App, model_secret_name: str,
@@ -159,8 +196,12 @@ def build_with_opencode(
     sources = initial.copy()
     verified = None
     sandbox = None
-    deadline = monotonic() + OPENCODE_BUDGET
     try:
+        wait_for_model(endpoint, report)
+    except RuntimeError as error:
+        raise AgentBuildError(str(error), sources, verified) from error
+    try:
+        deadline = monotonic() + OPENCODE_BUDGET
         report("Opening the isolated OpenCode workspace")
         sandbox = modal.Sandbox.create(
             "sleep", "infinity", app=modal_app, image=opencode_image,
@@ -214,6 +255,7 @@ def build_with_opencode(
         )
         if ready.wait():
             raise AgentBuildError("The isolated OpenCode server did not start.", sources, verified)
+        no_changes = False
         for attempt in range(MAX_DRAFT_ATTEMPTS):
             remaining = int(deadline - monotonic())
             if remaining <= 0:
@@ -227,6 +269,9 @@ def build_with_opencode(
                                 repair_context(diagnostics, sources))
             if missing:
                 message += "\n\nComplete these remaining files: " + ", ".join(missing)
+            if no_changes:
+                message += ("\n\nThe last session saved no edits. Use the file editing tools now. Make the smallest "
+                            "concrete change that advances the request before stopping. Do not just describe the work.")
             process = sandbox.exec(
                 "python", "-c", OPENCODE_REQUEST, json.dumps(message), str(remaining),
                 workdir=PROJECT, env=server_env, timeout=remaining,
@@ -239,10 +284,10 @@ def build_with_opencode(
                 if files.stat(stored).size > MAX_SOURCE_BYTES:
                     raise AgentBuildError(f"OpenCode's {path} exceeds Studio's source limit.", sources, verified)
                 updated[path] = files.read_text(stored)
-            if updated == sources and (attempt == 0 or process.returncode):
-                message = ("OpenCode's session ended before completing or saving changes." if process.returncode else
-                           "OpenCode ended before saving project changes.")
-                raise AgentBuildError(message, sources, verified)
+            no_changes = updated == sources
+            if no_changes:
+                LOGGER.info("OpenCode attempt %s saved no changes (exit %s)", attempt + 1, process.returncode)
+                continue
             for path in SOURCE_PATHS:
                 if updated[path] != sources[path]:
                     runtime.replace_source(path, updated[path])
@@ -266,7 +311,9 @@ def build_with_opencode(
             missing = [path for path in expected if sources[path] == starter[path]]
             if verified.wasm and not missing and sources != initial:
                 return AgentResult("OpenCode drafted the project and Studio verified the build.", verified, sources)
-        raise AgentBuildError("OpenCode reached the repair limit. Your latest draft was saved.", sources, verified)
+        message = ("OpenCode reached the repair limit. Your latest draft was saved." if sources != initial else
+                   "OpenCode reached its limit without saving any project edits.")
+        raise AgentBuildError(message, sources, verified)
     except ModalError as error:
         raise AgentBuildError("The OpenCode workspace stopped. Your latest draft was saved.", sources, verified) from error
     finally:
