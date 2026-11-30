@@ -15,6 +15,36 @@
   color: #f1edf7;
 }
 
+/* Dashboard Cosmic Scrollbars */
+.studio-shell *,
+.studio-shell *::-webkit-scrollbar {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(185, 144, 237, 0.35) transparent;
+}
+
+.studio-shell *::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+.studio-shell *::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.studio-shell *::-webkit-scrollbar-thumb {
+  background-color: rgba(185, 144, 237, 0.28);
+  border-radius: 9999px;
+  border: 1px solid transparent;
+}
+
+.studio-shell *::-webkit-scrollbar-thumb:hover {
+  background-color: rgba(185, 144, 237, 0.55);
+}
+
+.studio-shell *::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
 .dashboard-sky {
   position: fixed;
   inset: 0;
