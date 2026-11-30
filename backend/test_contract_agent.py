@@ -9,7 +9,8 @@ from urllib.error import HTTPError
 from modal.exception import Error as ModalError
 
 from acceptance_policy import CROWDFUNDING, project_suite
-from contract_agent import AgentBuildError, ModelBadRequest, ModelEndpoint, build_contract, build_output, repair_context
+from contract_agent import (AgentBuildError, ModelBadRequest, ModelEndpoint, build_contract, build_output,
+                            repair_context, repair_sdk_compile_errors)
 from contract_runtime import CAPTURE_COMMAND_OUTPUT, BuildResult, Stage, TEMPLATES, UserRuntimes, read_template
 from stellar_reference import LOOKUP_TOPICS
 
@@ -147,6 +148,94 @@ class AgentTests(unittest.TestCase):
         self.assertIn(diagnostics, requests[3][1]["content"])
         self.assertIn("Reviewing contract test errors", activity)
         self.assertIn("Retrying with a fresh model context", activity)
+
+    def test_known_sdk_compile_errors_are_corrected_and_verified_before_model_retry(self):
+        contract = (
+            "#[contracterror]\n#[repr(u32)]\npub enum Error { Missing = 1 }\n"
+            "pub fn check(env: Env) {\n"
+            "    let tool = env.storage().persistent().get::<Tool>(&key);\n"
+            "    if tool.is_none() { panic!(Error::Missing); }\n"
+            "    let other = registry.get::<Tool>(&key);\n"
+            "}\n"
+            "pub fn no_environment() {\n"
+            "    panic!(Error::Missing);\n"
+            "}\n"
+        )
+        failure = (
+            "error[E0107]: method takes 2 generic arguments but 1 generic argument was supplied\n"
+            "  --> src/lib.rs:5:43\n"
+            "error: format argument must be a string literal\n  --> src/lib.rs:6:32\n"
+            "error[E0107]: method takes 2 generic arguments but 1 generic argument was supplied\n"
+            "  --> src/lib.rs:7:26\n"
+            "error: format argument must be a string literal\n  --> src/lib.rs:10:12\n"
+        )
+        self.assertEqual(contract, repair_sdk_compile_errors(contract, "error: unrelated failure"))
+        self.runtime.build_and_test.side_effect = [BuildResult(Stage(1, failure)),
+                                                   BuildResult(Stage(0, ""), wasm=b"wasm")]
+        self.endpoint.next_message.return_value = {"tool_calls": [
+            tool("replace_source", {"path": "src/lib.rs", "source": contract}, "draft"),
+            tool("build_and_test", {}, "build"),
+        ]}
+        result = build_contract("Fix these SDK calls.", self.runtime, self.endpoint)
+        self.assertIn("persistent().get::<_, Tool>(&key)", result.sources["src/lib.rs"])
+        self.assertIn("panic_with_error!(&env, Error::Missing)", result.sources["src/lib.rs"])
+        self.assertIn("registry.get::<Tool>(&key)", result.sources["src/lib.rs"])
+        self.assertIn("panic!(Error::Missing)", result.sources["src/lib.rs"])
+        self.assertEqual(2, self.runtime.build_and_test.call_count)
+        self.endpoint.next_message.assert_called_once()
+
+    def test_stalled_agent_verifies_latest_draft_and_keeps_plan_for_next_repair(self):
+        self.runtime.build_and_test.side_effect = [
+            BuildResult(Stage(1, "error: original compile failure")),
+            BuildResult(Stage(1, "error: latest draft diagnostic")),
+            BuildResult(Stage(0, ""), wasm=b"wasm"),
+        ]
+        plan = "Only the current borrower can return the tool. Test wrong signer and cleared borrower."
+        read = {"tool_calls": [tool("read_stellar_docs", {"topic": "soroban-contracts"}, "read")]}
+        turns = iter([
+            {"tool_calls": [tool("plan_contract", {"plan": plan}, "plan")]},
+            {"tool_calls": [
+                tool("replace_source", {"path": "src/lib.rs", "source": "initial draft"}, "draft"),
+                tool("build_and_test", {}, "build"),
+            ]},
+            {"tool_calls": [tool("replace_source", {"path": "src/lib.rs", "source": "unchecked edit"}, "edit")]},
+            read, read, read, read,
+            {"tool_calls": [
+                tool("replace_source", {"path": "src/lib.rs", "source": "corrected draft"}, "fix"),
+                tool("build_and_test", {}, "rebuild"),
+            ]},
+        ])
+        requests = []
+
+        def next_message(messages, choice, **kwargs):
+            requests.append(messages[1]["content"])
+            return next(turns)
+
+        self.endpoint.next_message.side_effect = next_message
+        activity = []
+        result = build_contract("Build a workshop tool lending contract.", self.runtime, self.endpoint, activity.append)
+        self.assertIn("Checking the latest saved changes", activity)
+        self.assertIn("latest draft diagnostic", requests[-1])
+        self.assertIn(plan, requests[-1])
+        self.assertEqual("corrected draft", result.sources["src/lib.rs"])
+
+    def test_continuous_repair_edits_recheck_latest_source(self):
+        self.runtime.build_and_test.side_effect = [
+            BuildResult(Stage(1, "error: initial compile failure")),
+            BuildResult(Stage(0, ""), wasm=b"wasm"),
+        ]
+        self.endpoint.next_message.side_effect = [
+            {"tool_calls": [tool("build_and_test", {}, "build")]},
+            *[
+                {"tool_calls": [tool("replace_source", {
+                    "path": "src/lib.rs", "source": f"Repair draft {index}",
+                }, f"draft-{index}")]}
+                for index in range(1, 6)
+            ],
+        ]
+        result = build_contract("Repair an existing contract.", self.runtime, self.endpoint)
+        self.assertEqual("Repair draft 5", result.sources["src/lib.rs"])
+        self.assertEqual(2, self.runtime.build_and_test.call_count)
 
     def test_repairs_continue_past_old_turn_limit_with_compiler_context(self):
         diagnostics = "error[E0515]: cannot return value referencing local variable `invoke`\n  --> src/test.rs:1:1\n  | MockAuth"
@@ -298,6 +387,17 @@ class AgentTests(unittest.TestCase):
         self.assertIn("require_auth", guidance)
         self.assertIn("owner's record and counters are unchanged", guidance)
         self.assertIn("typed domain error separately", guidance)
+
+    def test_opaque_wrong_signer_assertion_explains_both_rejection_paths(self):
+        log = ("---- test::non_manager_cannot_add stdout ----\n"
+               "thread 'test::non_manager_cannot_add' panicked at src/test.rs:2:5:\n"
+               "assertion failed: matches!(result, Err(Ok(e)) if e == Error::NotManager.into())\n")
+        sources = {"src/test.rs": "let result = client.try_add_tool(&id);\nassert!(matches!(result, Err(Ok(_))));",
+                   "src/lib.rs": "pub fn add_tool(env: Env, id: u32) { manager.require_auth(); }"}
+        guidance = repair_context({"failed_stage": "contract test", "log": log}, sources)
+        self.assertIn("This assertion hid the actual result", guidance)
+        self.assertIn("Contract entrypoint under test", guidance)
+        self.assertIn("verify the attempted write did not happen", guidance)
 
     def test_rejected_context_returns_a_safe_user_facing_error(self):
         endpoint = ModelEndpoint("https://model.example/v1", "stella-studio-qwen")

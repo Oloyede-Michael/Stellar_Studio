@@ -7,6 +7,7 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from hashlib import sha256
+from itertools import accumulate
 from time import monotonic, sleep
 from typing import TYPE_CHECKING
 from urllib.error import HTTPError, URLError
@@ -23,6 +24,8 @@ MODEL_REQUEST_DEADLINE = 360
 MODEL_HTTP_TIMEOUT = 240
 AGENT_TIME_LIMIT = 22 * 60
 MAX_STALLED_TURNS = 10
+RECHECK_AFTER_STALLED_TURNS = 3
+RECHECK_AFTER_REPAIR_TURNS = 5
 MODEL_OUTPUT_TOKENS = 4096
 HISTORY_LIMIT_BYTES = 45_000
 SOURCE_PAGE_CHARS = 8_000
@@ -35,6 +38,15 @@ PREVIEW_DESIGN_REQUEST = re.compile(r"\b(?:preview|frontend|dashboard|ui|dapp|we
 RUST_LOCATION = re.compile(r"\b(src/(?:lib|test)\.rs):(\d+):\d+")
 RUST_ERROR = re.compile(r"(?m)^error(?:\[\w+\])?: .+$")
 TEST_FAILURE = re.compile(r"(?m)^---- .+ (?:stdout|stderr) ----$")
+AUTH_TEST_FAILURE = re.compile(
+    r"(?i)\b(?:non_\w+|wrong_\w+|unauthori[sz]\w*|without_auth\w*|missing_auth\w*)\b"
+)
+LIB_ERROR_LOCATION = re.compile(r"(?m)^\s*--> src/lib\.rs:(\d+):(\d+)")
+STORAGE_GET = re.compile(r"\benv\.storage\(\)\.(?:persistent|instance|temporary)\(\)\.get::<\s*([\w:]+)\s*>")
+TYPED_PANIC = re.compile(r"(?<![\w:!])panic!\(\s*(\w+)::(\w+)\s*\)")
+CONTRACT_ERROR = re.compile(r"#\[contracterror\]\s*(?:#\[[^\n]+\]\s*)*(?:pub\s+)?enum\s+(\w+)")
+FUNCTION_HEADER = re.compile(r"(?m)^\s*(?:pub\s+)?fn\s+\w+\s*\(([^{}]*)\)[^{}]*\{")
+ENV_PARAMETER = re.compile(r"\b(\w+)\s*:\s*(?:&\s*)?(?:soroban_sdk::)?Env\b")
 AUTH_LIFETIME_HINT = (
     "MockAuth and MockAuthInvoke borrow the addresses, invocation and sub-invocations. "
     "Do not return an auth tree that borrows locals or annotate it as 'static. "
@@ -51,6 +63,10 @@ RUST_EXAMPLES = ("src/lib.rs", "src/test.rs")
 SOURCE_OFFSET = {"type": "integer", "minimum": 0, "description": "Character offset, defaults to zero."}
 AGENT_TEMPLATES = {item["id"]: item["description"] for item in TEMPLATES if item["id"] != "starter"}
 TOOL_DEFINITIONS = (
+    ("plan_contract", "Record the requested rules before writing a new contract. "
+                      "Include actors, state transitions, permissions, assumptions, and tests.", {
+        "plan": {"type": "string", "description": "A short contract plan, up to 2000 characters."},
+    }),
     ("read_stellar_docs", "Read Studio's reviewed Stellar reference for a specific topic.", {
         "topic": {
             "type": "string",
@@ -114,6 +130,10 @@ SYSTEM_PROMPT = (
     "replace_source for new or substantially rewritten files. "
     "Translate plain-language requests into state, actors, and permissions. Use ordinary product language "
     "in the preview. Choose sensible defaults for Stellar details the user did not specify. "
+    "For a new workflow, call plan_contract before editing. Capture what each actor can do, what must be "
+    "true first, what changes, and how each requested rule will be tested. Preserve explicit rules. "
+    "For unspecified privileges use the narrowest permission consistent with the request. Keep the plan "
+    "for later repairs. Skip the planning tool for small edits or preview-only revisions. "
     "For an untouched starter and a request already covered by a verified template, call "
     "use_project_template first. If it covers the full request, build and test it as provided. "
     "Use read_verified_example to check SDK method signatures, authorization mocks, and storage patterns "
@@ -276,6 +296,40 @@ def build_output(build: "BuildResult") -> dict:
     return {"wasm_sha256": build.wasm_sha256}
 
 
+def repair_sdk_compile_errors(source: str, log: str) -> str:
+    """Apply narrow SDK corrections at compiler-reported spans."""
+    lines = source.splitlines(keepends=True)
+    error_types = set(CONTRACT_ERROR.findall(source))
+    line_offsets = list(accumulate(map(len, lines), initial=0))
+    functions = list(FUNCTION_HEADER.finditer(source))
+    edits = {}
+    errors = list(RUST_ERROR.finditer(log))
+    for index, error in enumerate(errors):
+        end = errors[index + 1].start() if index + 1 < len(errors) else len(log)
+        location = LIB_ERROR_LOCATION.search(log, error.end(), end)
+        if not location:
+            continue
+        row, column = (int(value) - 1 for value in location.groups())
+        if not 0 <= row < len(lines):
+            continue
+        if error[0].startswith("error[E0107]: method takes 2 generic arguments but 1"):
+            for match in STORAGE_GET.finditer(lines[row]):
+                if match.start() <= column < match.end():
+                    edits[row, match.start(1), match.start(1)] = "_, "
+        if error[0] == "error: format argument must be a string literal":
+            offset = line_offsets[row] + column
+            function = next((entry for entry in reversed(functions) if entry.end() <= offset), None)
+            env = ENV_PARAMETER.search(function[1]) if function else None
+            for match in TYPED_PANIC.finditer(lines[row]):
+                if env and match.start() <= column < match.end() and match[1] in error_types:
+                    edits[row, match.start(), match.end()] = (
+                        f"soroban_sdk::panic_with_error!(&{env[1]}, {match[1]}::{match[2]})"
+                    )
+    for (row, start, end), replacement in sorted(edits.items(), reverse=True):
+        lines[row] = lines[row][:start] + replacement + lines[row][end:]
+    return "".join(lines)
+
+
 def repair_context(diagnostics: dict, sources: dict[str, str]) -> str:
     log = diagnostics.get("log", "")
     excerpts = []
@@ -294,7 +348,11 @@ def repair_context(diagnostics: dict, sources: dict[str, str]) -> str:
             excerpts.append("Nested transfer from Studio's verified Loan requests tests:\n" + transfer[0])
     if "E0599" in log and "`mint`" in log:
         excerpts.append("Mint test balances with StellarAssetClient. Use TokenClient for transfers and balances.")
-    if "Err(Err(Abort))" in log and "Err(Ok(" in log:
+    auth_failure = "Err(Ok(" in log and ("Err(Err(Abort))" in log or (
+        "assertion failed: matches!(" in log and any(AUTH_TEST_FAILURE.search(test[0])
+                                                    for test in TEST_FAILURE.finditer(log))
+    ))
+    if auth_failure:
         excerpts.append(
             "A generated try_* client reports a host-level invocation failure as Err(Err(InvokeError::Abort)) "
             "and a decoded contract error as Err(Ok(YourError::Variant)). Read the failed test and trace "
@@ -304,6 +362,24 @@ def repair_context(diagnostics: dict, sources: dict[str, str]) -> str:
             "the correct signer and a valid auth fixture. Keep a successful authorized call as a control. "
             "Never remove a require_auth guard or use mock_all_auths to make a wrong-signer test pass."
         )
+        if "assertion failed: matches!(" in log:
+            excerpts.append("This assertion hid the actual result. Show the result in the assertion failure "
+                            "message and rerun if the rejection path is unclear. Determine whether the wrong "
+                            "signer reaches an explicit role mismatch or fails require_auth first. Match that "
+                            "specific rejection and also verify the attempted write did not happen.")
+        test_lines = sources["src/test.rs"].splitlines()
+        contract_lines = sources["src/lib.rs"].splitlines()
+        for path, line in locations:
+            if path != "src/test.rs":
+                continue
+            invoked = re.search(r"\.try_(\w+)\s*\(", "\n".join(test_lines[max(0, line - 12):line + 1]))
+            if invoked:
+                start = next((i for i, line in enumerate(contract_lines)
+                              if re.search(rf"\bfn\s+{invoked[1]}\s*\(", line)), None)
+                if start is not None:
+                    method = "\n".join(contract_lines[start:start + 14])
+                    excerpts.append(f"Contract entrypoint under test:\n{method}")
+                    break
         excerpts.append("Read the verified starter's src/test.rs for a wrong-signer example.")
     if diagnostics.get("failed_stage") == "contract test":
         if "`with_mut`" in log or "`set_timestamp`" in log:
@@ -316,8 +392,12 @@ def repair_context(diagnostics: dict, sources: dict[str, str]) -> str:
     if re.search(r"`(?:contract_id|get_contract_id)`", log) and "E0599" in log:
         excerpts.append("Use env.current_contract_address() for the currently executing contract's Address.")
     if "format argument must be a string literal" in log and "panic!" in log:
-        excerpts.append("Return Result<T, ContractError> and Err(ContractError::Variant) from the contract method "
-                        "to preserve typed contract errors. The Rust panic! macro is for formatted strings.")
+        excerpts.append("For a typed contract error, return Err(ContractError::Variant) from a Result method "
+                        "or use soroban_sdk::panic_with_error!(&env, ContractError::Variant) in a diverging expression. "
+                        "Keep the existing ABI and typed error behavior.")
+    if "error[E0107]" in log and "storage" in log:
+        excerpts.append("Soroban storage get has type parameters K and V, in that order. "
+                        "Use .get::<_, Record>(&key) or infer both from let record: Option<Record> = storage.get(&key).")
     if "Key" in log and "TryFromVal" in log and "#[contracttype]" in sources["src/lib.rs"]:
         excerpts.append("Check the declaration of the storage key enum before fixing its call sites. "
                         "Use tuple variants such as Campaign(u32) and Pledge((u32, Address)). "
@@ -361,9 +441,11 @@ def build_contract(
     checked_sources = initial.copy()
     diagnostics: dict = {}
     docs_lookups: dict[str, tuple[str, ...]] = {}
+    contract_plan = ""
     failures: Counter = Counter()
     repeated_failure = 0
     stalled_turns = 0
+    repair_turns = 0
     deadline = monotonic() + AGENT_TIME_LIMIT
 
     def missing_deliverables() -> str:
@@ -390,6 +472,8 @@ def build_contract(
             state += f"\n\nCurrent src/lib.rs:\n{contract}"
         if acceptance := suite_instructions(acceptance_profile):
             state += f"\n\n{acceptance}"
+        if contract_plan:
+            state += f"\n\nRecorded contract plan:\n{contract_plan}"
         if diagnostics:
             state += f"\n\nLatest {diagnostics['failed_stage']} diagnostics:\n{diagnostics['log']}"
             if diagnostics["failed_stage"] in ("preview build", "browser acceptance"):
@@ -410,7 +494,7 @@ def build_contract(
                 {"role": "user", "content": prompt + "\n\n" + state}]
 
     def verify() -> "BuildResult":
-        nonlocal last_build, checked_sources, diagnostics, repeated_failure, acceptance_profile
+        nonlocal last_build, checked_sources, diagnostics, repeated_failure, acceptance_profile, repair_turns
         changed = {path for path in sources if sources[path] != checked_sources[path]}
         result = None
         if last_build and diagnostics.get("failed_stage") == "contract test" and changed == {"src/test.rs"}:
@@ -420,7 +504,16 @@ def build_contract(
         if result is None:
             acceptance_profile = acceptance_profile or project_suite("", sources)
             result = runtime.build_and_test(report, acceptance_profile=acceptance_profile)
+        if result.build.exit_code:
+            source = sources["src/lib.rs"]
+            repaired = repair_sdk_compile_errors(source, result.build.log)
+            if repaired != source:
+                announce("Correcting Soroban SDK compile errors")
+                runtime.replace_source("src/lib.rs", repaired)
+                sources["src/lib.rs"] = repaired
+                result = runtime.build_and_test(report, acceptance_profile=acceptance_profile)
         last_build, checked_sources = result, sources.copy()
+        repair_turns = 0
         output = build_output(result)
         if stage := output.get("failed_stage"):
             diagnostics = output
@@ -440,8 +533,24 @@ def build_contract(
     issue = ""
     summary = "Studio built and tested the updated project."
     seen_states = {tuple(sha256(value.encode()).digest() for value in sources.values())}
+    references_read = set()
     announce("Planning the project changes")
     while monotonic() < deadline and stalled_turns < MAX_STALLED_TURNS:
+        needs_recheck = stalled_turns >= RECHECK_AFTER_STALLED_TURNS or (
+            diagnostics and repair_turns >= RECHECK_AFTER_REPAIR_TURNS
+        )
+        if needs_recheck and sources != checked_sources:
+            announce("Checking the latest saved changes")
+            try:
+                build = verify()
+            except ModalError as error:
+                raise AgentBuildError("The isolated runtime became unavailable. Your latest draft was saved.",
+                                      sources, last_build) from error
+            if build.wasm and sources != initial and not missing_deliverables():
+                return AgentResult(summary, build, sources)
+            stalled_turns = 0
+            messages = fresh_context()
+        repair_turns += 1
         can_use_template = untouched_starter and sources == initial
         try:
             if len(json.dumps(messages, ensure_ascii=False).encode("utf-8")) > HISTORY_LIMIT_BYTES:
@@ -486,6 +595,8 @@ def build_contract(
 
         issue = ""
         previous_build = build
+        read_new_reference = False
+        previous_plan = contract_plan
         messages.append({"role": "assistant", "content": "", "tool_calls": calls})
         for call in calls:
             if monotonic() >= deadline:
@@ -494,7 +605,14 @@ def build_contract(
             name = function["name"]
             try:
                 arguments = json.loads(function["arguments"])
-                if name == "read_stellar_docs":
+                if name == "plan_contract":
+                    plan = arguments["plan"]
+                    if not isinstance(plan, str) or not 0 < len(plan.strip()) <= 2000:
+                        raise ValueError("Write a contract plan of 1 to 2000 characters.")
+                    contract_plan = plan.strip()
+                    announce("Recording the contract rules and tests")
+                    output = {"plan": contract_plan, "next": "Implement the requested behavior and its tests."}
+                elif name == "read_stellar_docs":
                     topic = arguments["topic"]
                     output = {"topic": topic, "reference": read_stellar_docs(topic)}
                     announce(f"Reviewing Stellar guidance on {topic.replace('-', ' ')}")
@@ -577,6 +695,10 @@ def build_contract(
             except ModalError as error:
                 raise AgentBuildError("The isolated runtime became unavailable. Your latest draft was saved.",
                                       sources, last_build) from error
+            if name in ("read_source", "read_verified_example", "read_stellar_docs", "lookup_stellar_docs") and "error" not in output:
+                fingerprint = sha256(json.dumps([name, output], sort_keys=True).encode()).digest()
+                read_new_reference |= fingerprint not in references_read
+                references_read.add(fingerprint)
             messages.append({
                 "role": "tool",
                 "tool_call_id": call["id"],
@@ -585,7 +707,8 @@ def build_contract(
         if build and build.wasm and sources != initial and not missing_deliverables():
             return AgentResult(summary, build, sources)
         source_state = tuple(sha256(value.encode()).digest() for value in sources.values())
-        if source_state in seen_states and (build is None or build is previous_build):
+        if (source_state in seen_states and (build is None or build is previous_build)
+                and not read_new_reference and not (contract_plan and not previous_plan)):
             stalled_turns += 1
             if stalled_turns == 3:
                 announce("Changing approach to get the build moving")
