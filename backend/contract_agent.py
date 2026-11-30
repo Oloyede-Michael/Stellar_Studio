@@ -7,6 +7,7 @@ from collections import Counter
 from collections.abc import Callable
 from dataclasses import dataclass, replace
 from hashlib import sha256
+from itertools import accumulate
 from time import monotonic, sleep
 from typing import TYPE_CHECKING
 from urllib.error import HTTPError, URLError
@@ -40,6 +41,8 @@ LIB_ERROR_LOCATION = re.compile(r"(?m)^\s*--> src/lib\.rs:(\d+):(\d+)")
 STORAGE_GET = re.compile(r"\benv\.storage\(\)\.(?:persistent|instance|temporary)\(\)\.get::<\s*([\w:]+)\s*>")
 TYPED_PANIC = re.compile(r"(?<![\w:!])panic!\(\s*(\w+)::(\w+)\s*\)")
 CONTRACT_ERROR = re.compile(r"#\[contracterror\]\s*(?:#\[[^\n]+\]\s*)*(?:pub\s+)?enum\s+(\w+)")
+FUNCTION_HEADER = re.compile(r"(?m)^\s*(?:pub\s+)?fn\s+\w+\s*\(([^{}]*)\)[^{}]*\{")
+ENV_PARAMETER = re.compile(r"\b(\w+)\s*:\s*(?:&\s*)?(?:soroban_sdk::)?Env\b")
 AUTH_LIFETIME_HINT = (
     "MockAuth and MockAuthInvoke borrow the addresses, invocation and sub-invocations. "
     "Do not return an auth tree that borrows locals or annotate it as 'static. "
@@ -293,6 +296,8 @@ def repair_sdk_compile_errors(source: str, log: str) -> str:
     """Apply narrow SDK corrections at compiler-reported spans."""
     lines = source.splitlines(keepends=True)
     error_types = set(CONTRACT_ERROR.findall(source))
+    line_offsets = list(accumulate(map(len, lines), initial=0))
+    functions = list(FUNCTION_HEADER.finditer(source))
     edits = {}
     errors = list(RUST_ERROR.finditer(log))
     for index, error in enumerate(errors):
@@ -308,9 +313,14 @@ def repair_sdk_compile_errors(source: str, log: str) -> str:
                 if match.start() <= column < match.end():
                     edits[row, match.start(1), match.start(1)] = "_, "
         if error[0] == "error: format argument must be a string literal":
+            offset = line_offsets[row] + column
+            function = next((entry for entry in reversed(functions) if entry.end() <= offset), None)
+            env = ENV_PARAMETER.search(function[1]) if function else None
             for match in TYPED_PANIC.finditer(lines[row]):
-                if match.start() <= column < match.end() and match[1] in error_types:
-                    edits[row, match.start(), match.end()] = f"soroban_sdk::panic_with_error!(&env, {match[1]}::{match[2]})"
+                if env and match.start() <= column < match.end() and match[1] in error_types:
+                    edits[row, match.start(), match.end()] = (
+                        f"soroban_sdk::panic_with_error!(&{env[1]}, {match[1]}::{match[2]})"
+                    )
     for (row, start, end), replacement in sorted(edits.items(), reverse=True):
         lines[row] = lines[row][:start] + replacement + lines[row][end:]
     return "".join(lines)

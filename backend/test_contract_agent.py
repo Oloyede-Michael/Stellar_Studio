@@ -152,18 +152,22 @@ class AgentTests(unittest.TestCase):
     def test_known_sdk_compile_errors_are_corrected_and_verified_before_model_retry(self):
         contract = (
             "#[contracterror]\n#[repr(u32)]\npub enum Error { Missing = 1 }\n"
+            "pub fn check(env: Env) {\n"
             "    let tool = env.storage().persistent().get::<Tool>(&key);\n"
             "    if tool.is_none() { panic!(Error::Missing); }\n"
             "    let other = registry.get::<Tool>(&key);\n"
-            "    panic!(Unrelated::Missing);\n"
+            "}\n"
+            "pub fn no_environment() {\n"
+            "    panic!(Error::Missing);\n"
+            "}\n"
         )
         failure = (
             "error[E0107]: method takes 2 generic arguments but 1 generic argument was supplied\n"
-            "  --> src/lib.rs:4:43\n"
-            "error: format argument must be a string literal\n  --> src/lib.rs:5:32\n"
+            "  --> src/lib.rs:5:43\n"
+            "error: format argument must be a string literal\n  --> src/lib.rs:6:32\n"
             "error[E0107]: method takes 2 generic arguments but 1 generic argument was supplied\n"
-            "  --> src/lib.rs:6:26\n"
-            "error: format argument must be a string literal\n  --> src/lib.rs:7:12\n"
+            "  --> src/lib.rs:7:26\n"
+            "error: format argument must be a string literal\n  --> src/lib.rs:10:12\n"
         )
         self.assertEqual(contract, repair_sdk_compile_errors(contract, "error: unrelated failure"))
         self.runtime.build_and_test.side_effect = [BuildResult(Stage(1, failure)),
@@ -176,7 +180,7 @@ class AgentTests(unittest.TestCase):
         self.assertIn("persistent().get::<_, Tool>(&key)", result.sources["src/lib.rs"])
         self.assertIn("panic_with_error!(&env, Error::Missing)", result.sources["src/lib.rs"])
         self.assertIn("registry.get::<Tool>(&key)", result.sources["src/lib.rs"])
-        self.assertIn("panic!(Unrelated::Missing)", result.sources["src/lib.rs"])
+        self.assertIn("panic!(Error::Missing)", result.sources["src/lib.rs"])
         self.assertEqual(2, self.runtime.build_and_test.call_count)
         self.endpoint.next_message.assert_called_once()
 
