@@ -11,7 +11,6 @@ import {
   Play,
   Plus,
   Sparkles,
-  Terminal,
 } from "lucide-react";
 import { StudioHeader } from "@/components/StudioHeader";
 import { StudioHomeLink, StudioToolsMenu } from "@/components/StudioToolsMenu";
@@ -36,7 +35,6 @@ const labels = {
 const tabs = [
   { id: "preview", label: "Preview", icon: Box },
   { id: "code", label: "Source", icon: Code2 },
-  { id: "logs", label: "Progress", icon: Terminal },
 ] as const;
 type Tab = (typeof tabs)[number]["id"];
 
@@ -58,8 +56,9 @@ export default function Dashboard() {
   const [error, setError] = useState("");
   const [showDeploy, setShowDeploy] = useState(false);
   const building = project?.status === "running";
+  const ready = project?.status === "passed";
   const activity = project?.activity ?? [];
-  const buildSteps = building ? activity.slice(-8) : activity;
+  const currentStep = activity.at(-1) ?? "Preparing your workspace";
   const changed =
     project !== null &&
     Object.keys(source).some((path) => source[path] !== project.source[path]);
@@ -125,7 +124,7 @@ export default function Dashboard() {
         if (!active) return;
         receive(next);
         if (next.status === "running") timer = setTimeout(poll, 2000);
-        else setTab(next.status === "passed" ? "preview" : "logs");
+        else if (next.status === "passed") setTab("preview");
       } catch {
         if (!active) return;
         timer = setTimeout(poll, 5000);
@@ -216,17 +215,17 @@ export default function Dashboard() {
     if (!project) return;
     const path = `/projects/${project.id}`;
     void perform(async () => {
-      if (action === "save") await workspaceRequest(path, "PUT", { source });
-      else
-        await workspaceRequest(`${path}/build`, "POST", {
-          source,
-          prompt: action === "agent" ? prompt.trim() : "",
-        });
-      receive(await workspaceRequest<Project>(path));
-      if (action !== "save") {
-        setShowDeploy(false);
-        setTab("logs");
+      if (action === "save") {
+        await workspaceRequest(path, "PUT", { source });
+        receive(await workspaceRequest<Project>(path));
+        return;
       }
+      const request = action === "agent" ? prompt.trim() : "";
+      await workspaceRequest(`${path}/build`, "POST", { source, prompt: request });
+      receive({ ...project, source, status: "running", activity: [], log: "", summary: "",
+        latest_request: request || project.latest_request, preview: null, wasm_hash: null });
+      if (request) setPrompt("");
+      setShowDeploy(false);
     });
   }
 
@@ -332,9 +331,6 @@ export default function Dashboard() {
                   <h1 ref={projectHeading} tabIndex={-1} className="text-[clamp(23px,3.5vw,37px)] font-[650] tracking-[-0.045em] wrap-anywhere focus-visible:outline-hidden">
                     {project.name}
                   </h1>
-                  <p className="text-[13px] text-[#b7aebf]">
-                    Source, contract tests and browser preview
-                  </p>
                 </div>
                 {/* studio-status — data-state variants handled by globals.css */}
                 <span
@@ -346,7 +342,44 @@ export default function Dashboard() {
                 </span>
               </div>
 
-              <section className="studio-glass min-w-0 rounded-2xl border border-[#b990ed]/25">
+              <section aria-label="Build conversation" className="studio-glass min-w-0 rounded-2xl border border-[#b990ed]/25">
+                {(project.latest_request || building || activity.length > 0 || project.summary || project.log) && (
+                  <div className="grid gap-5 border-b border-[#b990ed]/15 px-4 py-5 sm:px-6 sm:py-6">
+                    {project.latest_request && (
+                      <div aria-label="Your request" className="ml-auto max-w-[min(90%,42rem)] rounded-2xl rounded-tr-md border border-[#b990ed]/20 bg-[#38254f]/55 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere">
+                        {project.latest_request}
+                      </div>
+                    )}
+                    {(building || activity.length > 0 || project.summary || project.log) && (
+                      <div className="flex min-w-0 items-start gap-3">
+                        <span aria-hidden="true" className="grid size-8 shrink-0 place-items-center rounded-full border border-[#b990ed]/25 bg-[#241732] text-[#c9a8f3]">
+                          {building ? <span className="studio-build-moon size-4" /> : <Sparkles size={15} />}
+                        </span>
+                        <div className="min-w-0 flex-1 text-sm">
+                          <p className="pt-1 font-semibold">{building ? "Studio is building your project" : ready ? "Your project is ready" : "Studio"}</p>
+                          {building && (
+                            <div className="mt-2 grid gap-1.5 text-[#c9bdd5]">
+                              {activity.slice(-4, -1).map((label, index) => (
+                                <p key={`${label}-${index}`} className="text-[13px] text-[#a79bb4]">{label}</p>
+                              ))}
+                              <p aria-live="polite" className="text-[#f1e4ff]">{currentStep}</p>
+                            </div>
+                          )}
+                          {!building && project.summary && (
+                            <p className="mt-2 leading-relaxed whitespace-pre-wrap text-[#c9bdd5]">{project.summary}</p>
+                          )}
+                          {!building && (project.log || activity.length > 0) && (
+                            <details className="mt-2 text-[13px] text-[#c9bdd5]">
+                              <summary className="cursor-pointer">Build details</summary>
+                              {activity.length > 0 && <ul className="mt-2 list-disc space-y-1 pl-4">{activity.map((label, index) => <li key={`${label}-${index}`}>{label}</li>)}</ul>}
+                              {project.log && <pre className="mt-3 max-h-80 overflow-y-auto rounded-lg bg-black/20 p-3 font-mono text-xs leading-relaxed whitespace-pre-wrap wrap-anywhere">{project.log}</pre>}
+                            </details>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
                 <form
                   className="grid gap-2.5 p-3.5 sm:p-4.5"
                   onSubmit={(event) => {
@@ -364,7 +397,7 @@ export default function Dashboard() {
                     className="min-h-22 w-full resize-y bg-transparent px-2.5 py-2.5 text-sm leading-relaxed sm:min-h-25"
                     id="studio-prompt"
                     rows={3}
-                    placeholder="Describe a contract and the interface you want…"
+                    placeholder="Describe what you want to build…"
                     maxLength={8000}
                     value={prompt}
                     disabled={working || building}
@@ -375,6 +408,11 @@ export default function Dashboard() {
                       <p className="mr-auto text-xs text-amber-300">
                         Set up a model endpoint to build with AI.
                       </p>
+                    )}
+                    {!ready && !building && (
+                      <Button type="button" disabled={working} onClick={() => update("build")}>
+                        <Play size={14} aria-hidden="true" /> Build &amp; test
+                      </Button>
                     )}
                     <Button
                       type="submit"
@@ -389,7 +427,7 @@ export default function Dashboard() {
               </section>
 
               {/* studio-output */}
-              <section className="studio-glass min-w-0 border border-[#b990ed]/20 rounded-xl">
+              {ready && <section aria-label="Verified project output" className="studio-glass min-w-0 border border-[#b990ed]/20 rounded-xl">
                 <div className="flex flex-wrap items-center justify-between gap-2 border-b border-[#302739] p-2.5">
                   <nav aria-label="Workspace views" className="studio-tabs flex flex-wrap items-center gap-1.5">
                     {tabs.map(({ id, label, icon: Icon }) => (
@@ -453,46 +491,6 @@ export default function Dashboard() {
                   </>
                 )}
 
-                {tab === "logs" && (
-                  <div className="min-h-102.5 max-h-167.5 overflow-y-auto rounded-b-xl">
-                    {(building || activity.length > 0) && (
-                      <section aria-label="Build activity" className="border-b border-[#302739] px-4 py-3.5">
-                        <h2 className="text-sm font-semibold">
-                          {building ? "Studio is building your project" : "Build activity"}
-                        </h2>
-                        {building && (
-                          <p className="sr-only" role="status">
-                            {activity.at(-1) ?? "Preparing your workspace"}
-                          </p>
-                        )}
-                        <ol className="mt-2 grid gap-1.5 text-[13px] text-[#c9bdd5]">
-                          {(buildSteps.length ? buildSteps : ["Preparing your workspace"]).map(
-                            (label, index, events) => {
-                              const active = building && index === events.length - 1;
-                              return (
-                                <li key={`${label}-${index}`} aria-current={active ? "step" : undefined} className="flex items-start gap-2 aria-[current=step]:text-[#f1e4ff]">
-                                  <span aria-hidden="true" className="grid size-4 shrink-0 place-items-center">
-                                    <span className={active ? "studio-build-moon size-3.5" : "size-1.5 rounded-full bg-[#70617e]"} />
-                                  </span>
-                                  {label}
-                                </li>
-                              );
-                            },
-                          )}
-                        </ol>
-                      </section>
-                    )}
-                    {project.log && !building && (
-                      <details className="p-3.5">
-                        <summary className="cursor-pointer text-sm text-[#c9bdd5]">Technical details</summary>
-                        <pre className="mt-3 font-mono text-[13px] leading-[1.55] whitespace-pre-wrap wrap-anywhere text-[#e8d9ff]">
-                          {project.log}
-                        </pre>
-                      </details>
-                    )}
-                  </div>
-                )}
-
                 {tab === "preview" &&
                   (project.preview ? (
                     <>
@@ -524,14 +522,9 @@ export default function Dashboard() {
                       </p>
                     </div>
                   ))}
-              </section>
-              {project.summary && (
-                <p className="whitespace-pre-wrap text-sm text-neutral-300">
-                  {project.summary}
-                </p>
-              )}
+              </section>}
 
-              {project.wasm_hash && !changed && (
+              {ready && project.wasm_hash && !changed && (
                 <section className="studio-glass flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#b990ed]/20 p-3.5">
                   <div className="min-w-0 max-w-full">
                     <h2 className="text-[13px] font-semibold">Verified Wasm</h2>
@@ -552,7 +545,7 @@ export default function Dashboard() {
                 </section>
               )}
 
-              {showDeploy && project.wasm_hash && !changed && (
+              {ready && showDeploy && project.wasm_hash && !changed && (
                 <ContractDeployment
                   key={project.id + project.wasm_hash}
                   projectId={project.id}

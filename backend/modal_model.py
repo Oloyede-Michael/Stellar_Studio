@@ -1,4 +1,4 @@
-"""Serve Studio's Qwen model on a single RTX PRO 6000."""
+"""Serve Studio's FP8 model on one available GPU."""
 
 import json
 import os
@@ -8,7 +8,7 @@ from pathlib import Path
 import modal
 
 PORT = 8000
-KV_CACHE_BYTES = 16 * 1024**3
+KV_CACHE_BYTES = 10 * 1024**3
 MODEL = "Qwen/Qwen3.8-27B-FP8"
 REVISION = "c3a462cc3d38cf351f3b26cbd763469eeb74ef81"
 SERVED_NAME = "stella-studio-qwen"
@@ -31,7 +31,7 @@ image = (
 
 @app.server(
     image=image,
-    gpu="RTX-PRO-6000",
+    gpu=["RTX-PRO-6000", "L40S"],
     routing_region="us-east",
     cpu=(2, 8),
     memory=(8192, 49152),
@@ -63,7 +63,7 @@ class Inference:
             "--safetensors-load-strategy", "prefetch", "--kv-cache-memory-bytes", str(KV_CACHE_BYTES),
             "--max-num-seqs", "4", "--language-model-only", "--enable-prefix-caching",
             "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder",
-            "--reasoning-parser", "qwen3",
+            "--reasoning-parser", "qwen3", "--enforce-eager",
         ], env={**os.environ, "HF_HUB_OFFLINE": "1"})
 
     @modal.exit()

@@ -7,10 +7,55 @@ from unittest.mock import Mock, patch
 
 from contract_agent import ModelEndpoint
 from contract_runtime import PROJECT, SOURCE_PATHS, BuildResult, Stage, read_template
-from opencode_runner import OPENCODE_REQUEST, REPAIR_DRAFT_SECONDS, build_with_opencode, opencode_config, wait_for_model
+from opencode_runner import (
+    OPENCODE_REQUEST, PREVIEW_FILES, PREVIEW_WORKSPACE, REPAIR_DRAFT_SECONDS,
+    build_with_opencode, opencode_config, wait_for_model,
+)
 
 
 class OpenCodeRunnerTests(unittest.TestCase):
+    def test_fresh_app_combines_contract_and_isolated_preview_before_verifying(self):
+        source = read_template("starter")
+        runtime = Mock()
+        runtime.read_source.side_effect = source.__getitem__
+        runtime.build_and_test.return_value = BuildResult(Stage(0, ""), wasm=b"verified")
+        order = []
+        with patch("opencode_runner.wait_for_model"), patch("opencode_runner.modal.Sandbox.create") as create:
+            sandbox = create.return_value
+            files = sandbox.filesystem
+            contents = {}
+            files.write_text.side_effect = lambda value, path: contents.__setitem__(path, value)
+            files.read_text.side_effect = contents.__getitem__
+            files.stat.side_effect = lambda path: SimpleNamespace(size=len(contents[path]))
+
+            def draft(*args, **kwargs):
+                if args[:3] != ("python", "-c", OPENCODE_REQUEST):
+                    return SimpleNamespace(wait=lambda: 0)
+                workspace = kwargs["workdir"]
+                order.append(("start", workspace))
+
+                def finish():
+                    order.append(("finish", workspace))
+                    if workspace == PREVIEW_WORKSPACE:
+                        for path in PREVIEW_FILES:
+                            contents[f"{workspace}/{path}"] = f"preview {path}"
+                    else:
+                        contents[f"{workspace}/src/lib.rs"] = "contract"
+                        contents[f"{workspace}/src/test.rs"] = "tests"
+                    return 0
+
+                return SimpleNamespace(wait=finish)
+
+            sandbox.exec.side_effect = draft
+            result = build_with_opencode(
+                "Make a lost-and-found app for the front desk.", runtime, ModelEndpoint("https://model.example/v1", "qwen"),
+                Mock(), acceptance_profile=None, modal_app=Mock(), model_secret_name="model",
+            )
+        self.assertEqual(order[:2], [("start", PREVIEW_WORKSPACE), ("start", PROJECT)])
+        self.assertEqual(result.sources["src/lib.rs"], "contract")
+        self.assertEqual(result.sources["preview/app.js"], "preview preview/app.js")
+        runtime.build_and_test.assert_called_once()
+
     def test_only_verified_draft_is_returned_and_build_errors_reach_next_attempt(self):
         source = read_template("loan-requests")
         runtime = Mock()
