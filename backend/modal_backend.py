@@ -21,6 +21,7 @@ STORE = Path("/studio-data")
 app = modal.App(APP_NAME)
 projects = modal.Volume.from_name("stella-studio-projects", create_if_missing=True)
 activity = modal.Dict.from_name("stella-studio-build-activity", create_if_missing=True)
+recovery = modal.Dict.from_name("stella-studio-build-recovery", create_if_missing=True)
 model_secret_name = os.environ.get("STELLA_MODEL_SECRET", "").strip()
 model_url_override = os.environ.get("STELLA_MODEL_URL_OVERRIDE", "").strip()
 agent_runner_name = os.environ.get("STELLA_AGENT_RUNNER", "opencode" if model_secret_name else "studio").strip()
@@ -43,8 +44,8 @@ def with_workspace_sources(base):
     )
 
 
-@app.function(image=with_workspace_sources(acceptance_image.pip_install("mcp==1.30.0")), timeout=1800,
-              max_containers=2, secrets=model_secrets)
+@app.function(image=with_workspace_sources(acceptance_image.pip_install("mcp==1.30.0")), timeout=5400,
+              retries=modal.Retries(max_retries=2, initial_delay=5.0), max_containers=2, secrets=model_secrets)
 def build_workspace(owner, project_id, sources, prompt, acceptance_profile=None):
     # Model inference runs outside the sandbox and can outlast an idle timeout.
     deployed_app = modal.App.lookup(APP_NAME)
@@ -55,7 +56,8 @@ def build_workspace(owner, project_id, sources, prompt, acceptance_profile=None)
     try:
         return run_build(runtimes, owner, project_id, sources, prompt,
                          lambda events: activity.put(build_id, events), acceptance_profile=acceptance_profile,
-                         agent_runner=runner)
+                         agent_runner=runner, recovery=recovery.get(build_id) if prompt else None,
+                         save_recovery=lambda saved: recovery.put(build_id, saved))
     finally:
         try:
             runtimes.close(user_id=owner, project_id=project_id)
@@ -80,6 +82,7 @@ def fetch_build(build_id):
 @modal.web_server(PORT, label="stella-studio-api", startup_timeout=60, requires_proxy_auth=True)
 def workspace_api():
     Handler.studio = Studio(STORE / "studio.sqlite3", spawn_build=enqueue_build,
-                            fetch_build=fetch_build, fetch_activity=activity.get, checkpoint=projects.commit)
+                            fetch_build=fetch_build, fetch_activity=activity.get, fetch_recovery=recovery.get,
+                            checkpoint=projects.commit)
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     Thread(target=server.serve_forever, daemon=True).start()
