@@ -237,7 +237,7 @@ export default function Dashboard() {
       {/* studio-grid */}
       <div className="studio-grid grid grid-cols-[224px_minmax(0,1fr)] flex-1 min-h-0 overflow-hidden">
         {/* studio-sidebar */}
-        <aside className="studio-sidebar studio-glass min-w-0 p-[19px_14px] border-r border-[#b990ed]/20 h-full overflow-y-auto [scrollbar-width:thin] max-[720px]:max-h-[24vh] shrink-0">
+        <aside className="studio-sidebar studio-glass min-w-0 p-[19px_14px] border-r border-[#b990ed]/20 h-full overflow-y-auto scrollbar-thin max-[720px]:max-h-[24vh] shrink-0">
           <StudioHomeLink current={home} open={() => setHome(true)} />
           <div className="flex items-center justify-between gap-3">
             {/* studio-sidebar h2 */}
@@ -305,7 +305,7 @@ export default function Dashboard() {
         </aside>
 
         {/* studio-main */}
-        <main className="studio-main min-w-0 flex-1 p-[clamp(16px,3vw,34px)] h-full overflow-y-auto [scrollbar-width:thin]">
+        <main className="studio-main min-w-0 flex-1 p-[clamp(16px,3vw,34px)] h-full overflow-y-auto scrollbar-thin">
           {error && (
             /* studio-alert */
             <div
