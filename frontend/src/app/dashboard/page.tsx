@@ -520,8 +520,7 @@ export default function Dashboard() {
                         Application preview
                       </h2>
                       <p className="text-[13px] text-[#b7aebf]">
-                        Run a build to preview the project&apos;s HTML, CSS
-                        and JavaScript here.
+                        Build your project to see the preview here.
                       </p>
                     </div>
                   ))}
