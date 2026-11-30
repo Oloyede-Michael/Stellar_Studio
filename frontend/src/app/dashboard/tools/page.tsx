@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { ArrowRight } from "lucide-react";
 import { StudioHeader } from "@/components/StudioHeader";
@@ -118,8 +118,6 @@ function ToolView({
 
 export default function ToolsPage() {
   const [id, setId] = useState<ToolId>("overview");
-  const mainRef = useRef<HTMLElement>(null);
-
   useEffect(() => {
     const restore = () => setId(readTool());
     restore();
@@ -133,23 +131,22 @@ export default function ToolsPage() {
 
   function choose(next: ToolId) {
     setId(next);
-    mainRef.current?.scrollTo({ top: 0 });
     window.scrollTo({ top: 0 });
   }
 
   return (
     /* studio-shell */
-    <div className="studio-shell flex flex-col h-full overflow-hidden text-[#f1edf7]">
+    <div className="studio-shell min-h-screen text-[#f1edf7]">
       <StudioHeader />
       {/* studio-grid */}
-      <div className="studio-grid grid grid-cols-[224px_minmax(0,1fr)] flex-1 min-h-0 overflow-hidden">
+      <div className="studio-grid grid grid-cols-[224px_minmax(0,1fr)] min-h-[calc(100vh-66px)]">
         {/* studio-sidebar */}
-        <aside className="studio-sidebar studio-glass min-w-0 p-[19px_14px] border-r border-[#b990ed]/20 h-full overflow-y-auto scrollbar-thin max-[720px]:max-h-[24vh] shrink-0">
+        <aside className="studio-sidebar studio-glass min-w-0 p-[19px_14px] border-r border-[#b990ed]/20 max-[720px]:max-h-[24vh] max-[720px]:overflow-y-auto max-[720px]:[scrollbar-width:thin]">
           <StudioHomeLink />
           <StudioToolsMenu current={id} choose={choose} />
         </aside>
         {/* studio-main */}
-        <main ref={mainRef} className="studio-main min-w-0 flex-1 p-[clamp(16px,3vw,34px)] h-full overflow-y-auto scrollbar-thin">
+        <main className="min-w-0 w-full max-w-375 p-[clamp(16px,3vw,34px)]">
           {/* studio-heading */}
           <div className="flex justify-between items-center gap-3 mb-4.75">
             <div className="min-w-0">

@@ -379,10 +379,6 @@ class Handler(BaseHTTPRequestHandler):
                             HTTPStatus.SERVICE_UNAVAILABLE)
 
     def owner(self):
-        user_header = self.headers.get("X-Studio-User", "").strip()
-        if user_header and re.fullmatch(r"[A-Za-z0-9_-]{1,128}", user_header):
-            return sha256(f"user:{user_header}".encode("utf-8")).hexdigest()
-
         cookie = SimpleCookie()
         try:
             cookie.load(self.headers.get("Cookie", ""))
