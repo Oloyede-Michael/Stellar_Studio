@@ -24,8 +24,11 @@ from stellar_reference import DOC_TOPICS, read_stellar_docs
 
 OPENCODE_VERSION = "2.4.3"
 MODEL_STARTUP_BUDGET = 300
-OPENCODE_BUDGET = 390
-MAX_DRAFT_ATTEMPTS = 3
+OPENCODE_BUDGET = 520
+INITIAL_DRAFT_SECONDS = 240
+REPAIR_DRAFT_SECONDS = 75
+MAX_DRAFT_ATTEMPTS = 4
+STOP_GRACE_SECONDS = 20
 REPAIR_REQUEST = re.compile(r"\b(?:fix|repair|debug|failing|compile error|build error)\b", re.IGNORECASE)
 LOGGER = logging.getLogger(__name__)
 OPENCODE_ENV = {
@@ -93,7 +96,12 @@ def request(path, data, timeout):
 session = request("/api/session", {"location": {"directory": os.getcwd()}, "title": "Studio build"}, 10)
 session_id = session["id"]
 request(f"/api/session/{session_id}/prompt", {"text": json.loads(sys.argv[1]), "agent": "studio"}, 10)
-request(f"/api/experimental/session/{session_id}/wait", {}, int(sys.argv[2]))
+wait_path = f"/api/experimental/session/{session_id}/wait"
+try:
+    request(wait_path, {}, int(sys.argv[2]))
+except TimeoutError:
+    request(f"/api/session/{session_id}/interrupt", {}, 5)
+    request(wait_path, {}, 5)
 """
 opencode_image = (
     modal.Image.debian_slim(python_version="3.11")
@@ -257,24 +265,35 @@ def build_with_opencode(
             raise AgentBuildError("The isolated OpenCode server did not start.", sources, verified)
         no_changes = False
         for attempt in range(MAX_DRAFT_ATTEMPTS):
-            remaining = int(deadline - monotonic())
-            if remaining <= 0:
+            remaining = int(deadline - monotonic()) - STOP_GRACE_SECONDS
+            if remaining < 10:
                 break
-            report("OpenCode is preparing project changes" if attempt == 0 else "OpenCode is repairing the draft")
             message = instructions
-            if verified:
-                diagnostics = build_output(verified)
-                if diagnostics.get("failed_stage"):
-                    message += ("\n\nStudio verification failed:\n" + diagnostics["log"] + "\n\n" +
-                                repair_context(diagnostics, sources))
-            if missing:
-                message += "\n\nComplete these remaining files: " + ", ".join(missing)
+            diagnostics = build_output(verified) if verified else {}
+            stage = diagnostics.get("failed_stage")
+            if stage:
+                report(f"OpenCode is fixing the {stage} failure")
+                message = (
+                    f"Fix the specific {stage} failure below. Make the smallest change that addresses the cause "
+                    "and stop after saving it. Leave working features and unrelated files alone. If a contract "
+                    "call succeeded when the test expected rejection, fix the contract rule and preserve the "
+                    "test assertion. Only change test setup if it misrepresents an actor or SDK behavior.\n\n"
+                    f"Original request for context:\n{prompt}\n\n"
+                    f"Studio verification failed:\n{diagnostics['log']}\n\n{repair_context(diagnostics, sources)}"
+                )
+            elif missing:
+                report("OpenCode is completing the remaining project files")
+                message += "\n\nComplete only these remaining files: " + ", ".join(missing)
+            else:
+                report("OpenCode is preparing project changes" if attempt == 0 else "OpenCode is retrying the draft")
             if no_changes:
                 message += ("\n\nThe last session saved no edits. Use the file editing tools now. Make the smallest "
                             "concrete change that advances the request before stopping. Do not just describe the work.")
+            seconds = min(remaining, REPAIR_DRAFT_SECONDS if stage or (attempt and sources != initial)
+                          else INITIAL_DRAFT_SECONDS)
             process = sandbox.exec(
-                "python", "-c", OPENCODE_REQUEST, json.dumps(message), str(remaining),
-                workdir=PROJECT, env=server_env, timeout=remaining,
+                "python", "-c", OPENCODE_REQUEST, json.dumps(message), str(seconds),
+                workdir=PROJECT, env=server_env, timeout=seconds + STOP_GRACE_SECONDS,
                 stdout=StreamType.DEVNULL, stderr=StreamType.DEVNULL,
             )
             process.wait()

@@ -7,7 +7,7 @@ from unittest.mock import Mock, patch
 
 from contract_agent import ModelEndpoint
 from contract_runtime import PROJECT, SOURCE_PATHS, BuildResult, Stage, read_template
-from opencode_runner import OPENCODE_REQUEST, build_with_opencode, opencode_config, wait_for_model
+from opencode_runner import OPENCODE_REQUEST, REPAIR_DRAFT_SECONDS, build_with_opencode, opencode_config, wait_for_model
 
 
 class OpenCodeRunnerTests(unittest.TestCase):
@@ -43,6 +43,8 @@ class OpenCodeRunnerTests(unittest.TestCase):
                 acceptance_profile=None, modal_app=Mock(), model_secret_name="model",
             )
         self.assertIn("SDK test type mismatch", json.loads(draft.exec.call_args.args[3]))
+        self.assertIn("preserve the test assertion", json.loads(draft.exec.call_args.args[3]))
+        self.assertEqual(int(draft.exec.call_args.args[4]), REPAIR_DRAFT_SECONDS)
         self.assertIn("last session saved no edits", json.loads(draft.exec.call_args_list[-2].args[3]))
         self.assertEqual(result.sources["src/test.rs"], "fixed test")
         self.assertEqual(result.build.wasm, b"valid-wasm")

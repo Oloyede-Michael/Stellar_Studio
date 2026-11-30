@@ -30,7 +30,7 @@ MODEL_OUTPUT_TOKENS = 4096
 HISTORY_LIMIT_BYTES = 45_000
 SOURCE_PAGE_CHARS = 8_000
 APP_REQUEST = re.compile(r"\b(?:build|create|generate|implement)\s+[^.\n]{0,80}"
-                         r"\b(?:dapp|web app(?:lication)?)\b", re.IGNORECASE)
+                         r"\b(?:dapp|app(?:lication)?)\b", re.IGNORECASE)
 PREVIEW_REQUEST = re.compile(r"\b(?:build|create|add|generate|implement|give|show|include)\s+[^.\n]{0,80}"
                              r"\b(?:preview|web interface)\b", re.IGNORECASE)
 PREVIEW_DESIGN_REQUEST = re.compile(r"\b(?:preview|frontend|dashboard|ui|dapp|web (?:app(?:lication)?|interface))\b",
@@ -382,6 +382,12 @@ def repair_context(diagnostics: dict, sources: dict[str, str]) -> str:
                     break
         excerpts.append("Read the verified starter's src/test.rs for a wrong-signer example.")
     if diagnostics.get("failed_stage") == "contract test":
+        if re.search(r"(?im)^test \S*(?:duplicate|twice)\S* .*FAILED", log):
+            excerpts.append("Read the failing test and trace the repeated call through the contract. "
+                            "If the duplicate succeeded, check the existing record or active state before writing. "
+                            "Key the guard by the identities in the rule, such as member and tool for a loan. "
+                            "Store the guard on success and clear it when the workflow allows another action. "
+                            "Keep the negative assertion and verify that a rejected call leaves state unchanged.")
         if "expected `soroban_sdk::Error`" in log and "Err(Ok(" in log:
             excerpts.append("This generated try_* client returns the SDK Error rather than the local enum. "
                             "In matches!, bind Err(Ok(actual)) and compare actual in an if guard to "
