@@ -25,6 +25,7 @@ MODEL_HTTP_TIMEOUT = 240
 AGENT_TIME_LIMIT = 22 * 60
 MAX_STALLED_TURNS = 10
 RECHECK_AFTER_STALLED_TURNS = 3
+RECHECK_AFTER_REPAIR_TURNS = 5
 MODEL_OUTPUT_TOKENS = 4096
 HISTORY_LIMIT_BYTES = 45_000
 SOURCE_PAGE_CHARS = 8_000
@@ -419,6 +420,7 @@ def build_contract(
     failures: Counter = Counter()
     repeated_failure = 0
     stalled_turns = 0
+    repair_turns = 0
     deadline = monotonic() + AGENT_TIME_LIMIT
 
     def missing_deliverables() -> str:
@@ -467,7 +469,7 @@ def build_contract(
                 {"role": "user", "content": prompt + "\n\n" + state}]
 
     def verify() -> "BuildResult":
-        nonlocal last_build, checked_sources, diagnostics, repeated_failure, acceptance_profile
+        nonlocal last_build, checked_sources, diagnostics, repeated_failure, acceptance_profile, repair_turns
         changed = {path for path in sources if sources[path] != checked_sources[path]}
         result = None
         if last_build and diagnostics.get("failed_stage") == "contract test" and changed == {"src/test.rs"}:
@@ -486,6 +488,7 @@ def build_contract(
                 sources["src/lib.rs"] = repaired
                 result = runtime.build_and_test(report, acceptance_profile=acceptance_profile)
         last_build, checked_sources = result, sources.copy()
+        repair_turns = 0
         output = build_output(result)
         if stage := output.get("failed_stage"):
             diagnostics = output
@@ -508,7 +511,10 @@ def build_contract(
     references_read = set()
     announce("Planning the project changes")
     while monotonic() < deadline and stalled_turns < MAX_STALLED_TURNS:
-        if stalled_turns >= RECHECK_AFTER_STALLED_TURNS and sources != checked_sources:
+        needs_recheck = stalled_turns >= RECHECK_AFTER_STALLED_TURNS or (
+            diagnostics and repair_turns >= RECHECK_AFTER_REPAIR_TURNS
+        )
+        if needs_recheck and sources != checked_sources:
             announce("Checking the latest saved changes")
             try:
                 build = verify()
@@ -519,6 +525,7 @@ def build_contract(
                 return AgentResult(summary, build, sources)
             stalled_turns = 0
             messages = fresh_context()
+        repair_turns += 1
         can_use_template = untouched_starter and sources == initial
         try:
             if len(json.dumps(messages, ensure_ascii=False).encode("utf-8")) > HISTORY_LIMIT_BYTES:

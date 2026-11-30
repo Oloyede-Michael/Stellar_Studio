@@ -219,6 +219,24 @@ class AgentTests(unittest.TestCase):
         self.assertIn(plan, requests[-1])
         self.assertEqual("corrected draft", result.sources["src/lib.rs"])
 
+    def test_continuous_repair_edits_recheck_latest_source(self):
+        self.runtime.build_and_test.side_effect = [
+            BuildResult(Stage(1, "error: initial compile failure")),
+            BuildResult(Stage(0, ""), wasm=b"wasm"),
+        ]
+        self.endpoint.next_message.side_effect = [
+            {"tool_calls": [tool("build_and_test", {}, "build")]},
+            *[
+                {"tool_calls": [tool("replace_source", {
+                    "path": "src/lib.rs", "source": f"Repair draft {index}",
+                }, f"draft-{index}")]}
+                for index in range(1, 6)
+            ],
+        ]
+        result = build_contract("Repair an existing contract.", self.runtime, self.endpoint)
+        self.assertEqual("Repair draft 5", result.sources["src/lib.rs"])
+        self.assertEqual(2, self.runtime.build_and_test.call_count)
+
     def test_repairs_continue_past_old_turn_limit_with_compiler_context(self):
         diagnostics = "error[E0515]: cannot return value referencing local variable `invoke`\n  --> src/test.rs:1:1\n  | MockAuth"
         failed = BuildResult(Stage(0, ""), tests=Stage(1, diagnostics))
