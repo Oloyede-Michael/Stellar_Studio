@@ -6,6 +6,7 @@ import { Wallet } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { useWallet } from "@/context/WalletContext";
 import { Button } from "@/components/ui/button";
+import { AuthControl } from "@/components/auth/AuthControl";
 
 export function StudioHeader() {
   const wallet = useWallet();
@@ -21,6 +22,7 @@ export function StudioHeader() {
           <span className="w-1.5 h-1.5 bg-[#c69cff] rounded-full" />
           Stellar Testnet
         </span>
+        <AuthControl />
         <Button
           type="button"
           variant="primary"
