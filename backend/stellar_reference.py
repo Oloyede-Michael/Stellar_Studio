@@ -6,6 +6,7 @@ DOCS_ROOT = Path(__file__).resolve().parent / "docs" / "stellar"
 DOC_TOPICS = {
     "soroban-contracts": "Rust SDK 30, contract state, authorization, tests, Wasm and deployment",
     "browser-dapps": "frontend templates, generated bindings, wallet signing and Stellar RPC",
+    "preview-design": "interactive local previews, role-aware workflows, responsive layouts, and feedback",
     "classic-payments": "XLM and issued assets, trustlines, path payments, BasicPay and Swift",
     "wallets-anchors": "Wallet SDK, custody, funding, SEP-1/6/7/10/12/24/30/31/38",
     "passkey-wallets": "WebAuthn, Smart Account Kit, guestbook, relayer and indexer",

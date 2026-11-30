@@ -168,6 +168,21 @@ class AgentTests(unittest.TestCase):
         for call in self.runtime.build_and_test.call_args_list:
             self.assertEqual(CROWDFUNDING, call.kwargs["acceptance_profile"])
 
+    def test_preview_revision_receives_interaction_guide(self):
+        initial = self.sources.copy()
+        self.endpoint.next_message.return_value = {"tool_calls": [
+            tool("replace_source", {"path": "preview/index.html", "source": "<main>Receipt workspace</main>"}, "design"),
+            tool("build_and_test", {}, "verify"),
+        ]}
+        result = build_contract("Polish the delivery receipt UI. Keep the contract and tests unchanged.",
+                                self.runtime, self.endpoint)
+        system = self.endpoint.next_message.call_args.args[0][0]["content"]
+        self.assertIn("Studio preview design reference", system)
+        self.assertIn("switching roles", system)
+        self.assertIn("Keep the confirmed receipt visible and locked", system)
+        self.assertEqual(initial["src/lib.rs"], result.sources["src/lib.rs"])
+        self.assertEqual(initial["src/test.rs"], result.sources["src/test.rs"])
+
     def test_crowdfunding_suite_selected_from_request_or_existing_contract(self):
         self.assertIsNone(project_suite("Build an account counter.", self.sources))
         self.assertEqual(CROWDFUNDING, project_suite("Build LaunchJar.", self.sources))

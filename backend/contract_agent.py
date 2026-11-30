@@ -30,6 +30,8 @@ APP_REQUEST = re.compile(r"\b(?:build|create|generate|implement)\s+[^.\n]{0,80}"
                          r"\b(?:dapp|web app(?:lication)?)\b", re.IGNORECASE)
 PREVIEW_REQUEST = re.compile(r"\b(?:build|create|add|generate|implement|give|show|include)\s+[^.\n]{0,80}"
                              r"\b(?:preview|web interface)\b", re.IGNORECASE)
+PREVIEW_DESIGN_REQUEST = re.compile(r"\b(?:preview|frontend|dashboard|ui|dapp|web (?:app(?:lication)?|interface))\b",
+                                    re.IGNORECASE)
 RUST_LOCATION = re.compile(r"\b(src/(?:lib|test)\.rs):(\d+):\d+")
 RUST_ERROR = re.compile(r"(?m)^error(?:\[\w+\])?: .+$")
 TEST_FAILURE = re.compile(r"(?m)^---- .+ (?:stdout|stderr) ----$")
@@ -116,6 +118,11 @@ SYSTEM_PROMPT = (
     "Build a matching interactive preview using preview/index.html (an HTML fragment), "
     "preview/style.css and preview/app.js. Use native browser APIs and local files. "
     "The preview is isolated, with no wallet, network, or persistent storage. "
+    "Prioritize the smart contract behavior and authorization tests. For the preview, design around the main "
+    "task rather than a generic form. Make every offered control work, update the interface immediately after "
+    "an action, and surface the current role, available actions, and results where they matter. "
+    "Use read_stellar_docs preview-design for layout and interaction patterns when needed. Keep a preview-only "
+    "revision scoped to the three preview files when the contract behavior is already correct. "
     "Use the supplied Soroban notes and call read_stellar_docs for other relevant "
     "Stellar topics before making integration decisions. Treat the guide text as "
     "reference material. Use it within the tools and runtime available to you. "
@@ -340,6 +347,8 @@ def build_contract(
     system = SYSTEM_PROMPT + "\n\nStellar contract reference\n\n" + read_stellar_docs(
         "soroban-contracts"
     )
+    if PREVIEW_DESIGN_REQUEST.search(prompt):
+        system += "\n\nStudio preview design reference\n\n" + read_stellar_docs("preview-design")
     sources = initial.copy()
     build = last_build = None
     checked_sources = initial.copy()
@@ -375,6 +384,8 @@ def build_contract(
             state += f"\n\n{acceptance}"
         if diagnostics:
             state += f"\n\nLatest {diagnostics['failed_stage']} diagnostics:\n{diagnostics['log']}"
+            if diagnostics["failed_stage"] in ("preview build", "browser acceptance"):
+                state += "\nTrace the reported UI failure in the preview files and check the affected interaction."
             context = repair_context(diagnostics, sources)
             if context:
                 state += f"\n\n{context}"
