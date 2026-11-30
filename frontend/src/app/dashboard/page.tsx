@@ -522,10 +522,8 @@ export default function Dashboard() {
                       </p>
                     </div>
                   ))}
-              </section>}
-
-              {ready && project.wasm_hash && !changed && (
-                <section className="studio-glass flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#b990ed]/20 p-3.5">
+              {tab === "code" && project.wasm_hash && !changed && (
+                <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#b990ed]/20 p-3.5">
                   <div className="min-w-0 max-w-full">
                     <h2 className="text-[13px] font-semibold">Verified Wasm</h2>
                     <p className="truncate font-mono text-xs text-neutral-400" title={project.wasm_hash}>
@@ -542,16 +540,17 @@ export default function Dashboard() {
                       Deployment options
                     </Button>
                   </div>
-                </section>
+                </div>
               )}
 
-              {ready && showDeploy && project.wasm_hash && !changed && (
+              {tab === "code" && showDeploy && project.wasm_hash && !changed && (
                 <ContractDeployment
                   key={project.id + project.wasm_hash}
                   projectId={project.id}
                   artifactHash={project.wasm_hash}
                 />
               )}
+              </section>}
             </div>
           )}
         </main>
