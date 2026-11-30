@@ -38,6 +38,9 @@ PREVIEW_DESIGN_REQUEST = re.compile(r"\b(?:preview|frontend|dashboard|ui|dapp|we
 RUST_LOCATION = re.compile(r"\b(src/(?:lib|test)\.rs):(\d+):\d+")
 RUST_ERROR = re.compile(r"(?m)^error(?:\[\w+\])?: .+$")
 TEST_FAILURE = re.compile(r"(?m)^---- .+ (?:stdout|stderr) ----$")
+AUTH_TEST_FAILURE = re.compile(
+    r"(?i)\b(?:non_\w+|wrong_\w+|unauthori[sz]\w*|without_auth\w*|missing_auth\w*)\b"
+)
 LIB_ERROR_LOCATION = re.compile(r"(?m)^\s*--> src/lib\.rs:(\d+):(\d+)")
 STORAGE_GET = re.compile(r"\benv\.storage\(\)\.(?:persistent|instance|temporary)\(\)\.get::<\s*([\w:]+)\s*>")
 TYPED_PANIC = re.compile(r"(?<![\w:!])panic!\(\s*(\w+)::(\w+)\s*\)")
@@ -345,7 +348,11 @@ def repair_context(diagnostics: dict, sources: dict[str, str]) -> str:
             excerpts.append("Nested transfer from Studio's verified Loan requests tests:\n" + transfer[0])
     if "E0599" in log and "`mint`" in log:
         excerpts.append("Mint test balances with StellarAssetClient. Use TokenClient for transfers and balances.")
-    if "Err(Err(Abort))" in log and "Err(Ok(" in log:
+    auth_failure = "Err(Ok(" in log and ("Err(Err(Abort))" in log or (
+        "assertion failed: matches!(" in log and any(AUTH_TEST_FAILURE.search(test[0])
+                                                    for test in TEST_FAILURE.finditer(log))
+    ))
+    if auth_failure:
         excerpts.append(
             "A generated try_* client reports a host-level invocation failure as Err(Err(InvokeError::Abort)) "
             "and a decoded contract error as Err(Ok(YourError::Variant)). Read the failed test and trace "
@@ -355,6 +362,24 @@ def repair_context(diagnostics: dict, sources: dict[str, str]) -> str:
             "the correct signer and a valid auth fixture. Keep a successful authorized call as a control. "
             "Never remove a require_auth guard or use mock_all_auths to make a wrong-signer test pass."
         )
+        if "assertion failed: matches!(" in log:
+            excerpts.append("This assertion hid the actual result. Show the result in the assertion failure "
+                            "message and rerun if the rejection path is unclear. Determine whether the wrong "
+                            "signer reaches an explicit role mismatch or fails require_auth first. Match that "
+                            "specific rejection and also verify the attempted write did not happen.")
+        test_lines = sources["src/test.rs"].splitlines()
+        contract_lines = sources["src/lib.rs"].splitlines()
+        for path, line in locations:
+            if path != "src/test.rs":
+                continue
+            invoked = re.search(r"\.try_(\w+)\s*\(", "\n".join(test_lines[max(0, line - 12):line + 1]))
+            if invoked:
+                start = next((i for i, line in enumerate(contract_lines)
+                              if re.search(rf"\bfn\s+{invoked[1]}\s*\(", line)), None)
+                if start is not None:
+                    method = "\n".join(contract_lines[start:start + 14])
+                    excerpts.append(f"Contract entrypoint under test:\n{method}")
+                    break
         excerpts.append("Read the verified starter's src/test.rs for a wrong-signer example.")
     if diagnostics.get("failed_stage") == "contract test":
         if "`with_mut`" in log or "`set_timestamp`" in log:

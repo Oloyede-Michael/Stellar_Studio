@@ -388,6 +388,17 @@ class AgentTests(unittest.TestCase):
         self.assertIn("owner's record and counters are unchanged", guidance)
         self.assertIn("typed domain error separately", guidance)
 
+    def test_opaque_wrong_signer_assertion_explains_both_rejection_paths(self):
+        log = ("---- test::non_manager_cannot_add stdout ----\n"
+               "thread 'test::non_manager_cannot_add' panicked at src/test.rs:2:5:\n"
+               "assertion failed: matches!(result, Err(Ok(e)) if e == Error::NotManager.into())\n")
+        sources = {"src/test.rs": "let result = client.try_add_tool(&id);\nassert!(matches!(result, Err(Ok(_))));",
+                   "src/lib.rs": "pub fn add_tool(env: Env, id: u32) { manager.require_auth(); }"}
+        guidance = repair_context({"failed_stage": "contract test", "log": log}, sources)
+        self.assertIn("This assertion hid the actual result", guidance)
+        self.assertIn("Contract entrypoint under test", guidance)
+        self.assertIn("verify the attempted write did not happen", guidance)
+
     def test_rejected_context_returns_a_safe_user_facing_error(self):
         endpoint = ModelEndpoint("https://model.example/v1", "stella-studio-qwen")
         failure = HTTPError("https://model.example", 400, "Bad Request", {}, BytesIO(
