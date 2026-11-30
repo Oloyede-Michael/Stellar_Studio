@@ -1,11 +1,13 @@
 import json
 import unittest
+from io import BytesIO
 from types import SimpleNamespace
+from urllib.error import HTTPError
 from unittest.mock import Mock, patch
 
 from contract_agent import ModelEndpoint
 from contract_runtime import PROJECT, SOURCE_PATHS, BuildResult, Stage, read_template
-from opencode_runner import OPENCODE_REQUEST, build_with_opencode, opencode_config
+from opencode_runner import OPENCODE_REQUEST, build_with_opencode, opencode_config, wait_for_model
 
 
 class OpenCodeRunnerTests(unittest.TestCase):
@@ -18,19 +20,21 @@ class OpenCodeRunnerTests(unittest.TestCase):
         runtime.build_and_test.side_effect = [failed, failed, passed]
         endpoint = ModelEndpoint("https://model.example/v1", "qwen", "private-worker-token")
 
-        with patch("opencode_runner.modal.Sandbox.create") as create:
+        with patch("opencode_runner.wait_for_model"), patch("opencode_runner.modal.Sandbox.create") as create:
             draft = create.return_value
             contents = {}
             files = draft.filesystem
             files.write_text.side_effect = lambda value, path: contents.__setitem__(path, value)
             files.read_text.side_effect = contents.__getitem__
             files.stat.side_effect = lambda path: SimpleNamespace(size=len(contents[path]))
-            turns = iter(["failed attempt", "fixed test"])
+            turns = iter([None, "failed attempt", "fixed test"])
 
             def edit(*args, **kwargs):
                 if args[:3] != ("python", "-c", OPENCODE_REQUEST):
                     return SimpleNamespace(wait=lambda: 0)
-                contents[f"{PROJECT}/src/test.rs"] = next(turns)
+                updated = next(turns)
+                if updated:
+                    contents[f"{PROJECT}/src/test.rs"] = updated
                 return SimpleNamespace(wait=lambda: 0, returncode=0)
 
             draft.exec.side_effect = edit
@@ -39,6 +43,7 @@ class OpenCodeRunnerTests(unittest.TestCase):
                 acceptance_profile=None, modal_app=Mock(), model_secret_name="model",
             )
         self.assertIn("SDK test type mismatch", json.loads(draft.exec.call_args.args[3]))
+        self.assertIn("last session saved no edits", json.loads(draft.exec.call_args_list[-2].args[3]))
         self.assertEqual(result.sources["src/test.rs"], "fixed test")
         self.assertEqual(result.build.wasm, b"valid-wasm")
         self.assertEqual(3, runtime.build_and_test.call_count)
@@ -54,3 +59,18 @@ class OpenCodeRunnerTests(unittest.TestCase):
         self.assertEqual({rule["action"] for rule in config["permissions"][1:]}, {"read", "glob", "grep", "edit"})
         self.assertEqual(tuple(rule["resource"] for rule in config["permissions"] if rule["action"] == "edit"),
                          SOURCE_PATHS)
+
+    def test_model_cold_start_retries_until_served(self):
+        endpoint = ModelEndpoint("https://model.example/v1", "qwen", "private-worker-token")
+        report = Mock()
+        model_list = BytesIO(b'{"data": [{"id": "qwen"}]}')
+        unavailable = HTTPError(endpoint.base_url, 503, "starting", None, None)
+        with patch("opencode_runner.build_opener") as opener, patch("opencode_runner.sleep"):
+            open_request = opener.return_value.open
+            open_request.side_effect = [unavailable, TimeoutError(), model_list]
+            wait_for_model(endpoint, report)
+        self.assertEqual(open_request.call_count, 3)
+        request = open_request.call_args.args[0]
+        self.assertEqual(request.full_url, endpoint.base_url + "/models")
+        self.assertEqual(request.get_header("Authorization"), f"Bearer {endpoint.key}")
+        report.assert_called_once_with("Waiting for the Qwen model to start")
