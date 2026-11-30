@@ -1,4 +1,5 @@
 import type { NextRequest } from "next/server";
+import { auth } from "@/lib/auth";
 
 const MAX_BODY_BYTES = 2_000_000;
 const WORKSPACE_PATH = /^(?:health|projects(?:\/[0-9a-f]{32}(?:\/(?:build|wasm))?)?)$/;
@@ -15,6 +16,15 @@ async function proxy(request: NextRequest, context: RouteContext<"/studio-api/[.
   const headers = new Headers();
   const session = request.cookies.get(WORKSPACE_COOKIE)?.value;
   if (session && /^[A-Za-z0-9_-]{43}$/.test(session)) headers.set("Cookie", `${WORKSPACE_COOKIE}=${session}`);
+
+  try {
+    const authSession = await auth.api.getSession({ headers: request.headers });
+    if (authSession?.user?.id) {
+      headers.set("X-Studio-User", authSession.user.id);
+    }
+  } catch {
+    // Session read error should not fail the proxy request
+  }
 
   let body: ArrayBuffer | undefined;
   if (request.method !== "GET") {
