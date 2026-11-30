@@ -1,11 +1,13 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { Mail, Lock, User, Sparkles, X, Loader2 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+
+const emptySubscribe = () => () => {};
 
 function GithubIcon({ className = "w-4 h-4" }: { className?: string }) {
   return (
@@ -34,11 +36,11 @@ export function AuthModal({
   const [name, setName] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useSyncExternalStore(
+    emptySubscribe,
+    () => true,
+    () => false
+  );
 
   useEffect(() => {
     if (!isOpen) return;
@@ -90,12 +92,20 @@ export function AuthModal({
     setError(null);
     setLoading(true);
     try {
-      await authClient.signIn.social({
+      const res = await authClient.signIn.social({
         provider: "github",
         callbackURL: window.location.href,
       });
-    } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : "GitHub sign-in failed");
+      if (res?.error) {
+        setError(
+          "GitHub OAuth is not configured yet. Add GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET to .env.local, or sign in with Email below."
+        );
+        setLoading(false);
+      }
+    } catch {
+      setError(
+        "GitHub OAuth is not configured yet. Add GITHUB_CLIENT_ID and GITHUB_CLIENT_SECRET to .env.local, or sign in with Email below."
+      );
       setLoading(false);
     }
   }
@@ -157,7 +167,7 @@ export function AuthModal({
         )}
 
         <div className="grid gap-3">
-          {/* <button
+          <button
             type="button"
             disabled={loading}
             onClick={handleGithubSignIn}
@@ -165,15 +175,15 @@ export function AuthModal({
           >
             <GithubIcon className="h-4 w-4" />
             Continue with GitHub
-          </button> */}
+          </button>
 
-          {/* <div className="relative flex items-center my-2">
+          <div className="relative flex items-center my-2">
             <div className="grow border-t border-[#352844]" />
             <span className="px-3 text-[11px] uppercase tracking-wider text-[#988aab]">
               or with email
             </span>
             <div className="grow border-t border-[#352844]" />
-          </div> */}
+          </div>
 
           <form onSubmit={handleEmailAuth} className="grid gap-3">
             {isSignUp && (
