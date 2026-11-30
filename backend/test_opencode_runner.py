@@ -75,4 +75,4 @@ class OpenCodeRunnerTests(unittest.TestCase):
         request = open_request.call_args.args[0]
         self.assertEqual(request.full_url, endpoint.base_url + "/models")
         self.assertEqual(request.get_header("Authorization"), f"Bearer {endpoint.key}")
-        report.assert_called_once_with("Waiting for the Qwen model to start")
+        report.assert_called_once_with("Waiting for the Studio agent to start")

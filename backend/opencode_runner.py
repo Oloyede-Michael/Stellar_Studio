@@ -186,7 +186,7 @@ def wait_for_model(endpoint: ModelEndpoint, report: Callable[[str], None]) -> No
             raise RuntimeError("The model endpoint returned an invalid model list.") from error
         if not warming:
             warming = True
-            report("Waiting for the Qwen model to start")
+            report("Waiting for the Studio agent to start")
         sleep(max(0, min(5, deadline - monotonic())))
     raise RuntimeError("Qwen did not become ready within five minutes.")
 
@@ -216,7 +216,7 @@ def build_with_opencode(
         raise AgentBuildError(str(error), sources, verified) from error
     try:
         deadline = monotonic() + OPENCODE_BUDGET
-        report("Opening the isolated OpenCode workspace")
+        report("Opening your Studio workspace")
         sandbox = modal.Sandbox.create(
             "sleep", "infinity", app=modal_app, image=opencode_image,
             _experimental_outbound_policy=policy, timeout=OPENCODE_BUDGET + 30, cpu=2, memory=4096,
@@ -285,12 +285,12 @@ def build_with_opencode(
             turn_budget = INITIAL_DRAFT_SECONDS if sources == initial else REPAIR_DRAFT_SECONDS
             protected = ()
             if separate_preview and requested_app and contract_missing and not stage:
-                report("OpenCode is drafting the contract and tests")
+                report("Studio is drafting the contract and tests")
                 message += ("\n\nIn this turn, implement the smart contract and its tests first. Edit only "
                             "src/lib.rs and src/test.rs. Studio will request the preview after checking the contract.")
                 protected = tuple(path for path in SOURCE_PATHS if path.startswith("preview/"))
             elif separate_preview and preview_missing and verified and stage in (None, "browser acceptance", "preview build"):
-                report("OpenCode is building the browser preview")
+                report("Studio is building the browser preview")
                 message += ("\n\nIn this turn, only edit files under preview/. The existing contract is the source "
                             "of truth. Build the requested interactive demo. Update index.html, app.js and style.css "
                             "together, including the handlers for every visible action.")
@@ -299,7 +299,7 @@ def build_with_opencode(
                 turn_budget = PREVIEW_DRAFT_SECONDS
                 protected = CONTRACT_PATHS
             elif stage:
-                report(f"OpenCode is fixing the {stage} failure")
+                report("Studio is refining the draft after a check")
                 message = (
                     f"Fix the specific {stage} failure below. Make the smallest change that addresses the cause "
                     "and stop after saving it. Leave working features and unrelated files alone. If a contract "
@@ -312,7 +312,7 @@ def build_with_opencode(
                     message += "\n\n" + requirements
                 turn_budget = REPAIR_DRAFT_SECONDS
             else:
-                report("OpenCode is preparing project changes" if attempt == 0 else "OpenCode is retrying the draft")
+                report("Studio is preparing project changes" if attempt == 0 else "Studio is continuing your draft")
             if no_changes:
                 message += ("\n\nThe last session saved no edits. Use the file editing tools now. Make the smallest "
                             "concrete change that advances the request before stopping. Do not just describe the work.")
@@ -341,7 +341,7 @@ def build_with_opencode(
                     runtime.replace_source(path, updated[path])
                     sources[path] = updated[path]
 
-            report("Verifying OpenCode's draft")
+            report("Studio is verifying your draft")
             verified = runtime.build_and_test(report, acceptance_profile=acceptance_profile)
             if verified.build.exit_code:
                 repaired = repair_sdk_compile_errors(sources["src/lib.rs"], verified.build.log)
@@ -358,7 +358,7 @@ def build_with_opencode(
                 expected.extend(CONTRACT_PATHS)
             missing = [path for path in expected if sources[path] == starter[path]]
             if verified.wasm and not missing and sources != initial:
-                return AgentResult("OpenCode drafted the project and Studio verified the build.", verified, sources)
+                return AgentResult("Studio built and verified your project.", verified, sources)
         message = ("OpenCode reached the repair limit. Your latest draft was saved." if sources != initial else
                    "OpenCode reached its limit without saving any project edits.")
         raise AgentBuildError(message, sources, verified)

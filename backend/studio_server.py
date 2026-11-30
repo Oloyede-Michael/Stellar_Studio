@@ -26,6 +26,7 @@ from contract_runtime import MAX_SOURCE_BYTES, SOURCE_PATHS, TEMPLATES, UserRunt
 ROOT = Path(__file__).resolve().parent
 COOKIE = "stella_workspace"
 PROJECT_ROUTE = re.compile(r"/projects/([0-9a-f]{32})(?:/(build|wasm))?\Z")
+INTERNAL_BUILD_NAMES = re.compile(r"\b(?:OpenCode|Qwen(?: model)?)\b", re.IGNORECASE)
 LOGGER = logging.getLogger(__name__)
 RECOVERY_APPROACHES = (
     "Resolve the earliest remaining problem before working on anything else.",
@@ -38,6 +39,12 @@ RECOVERY_MESSAGES = (
     "Reworking the remaining part of your project",
 )
 PAUSED_MESSAGE = "Studio is working on your project."
+
+
+def public_build_text(text):
+    return INTERNAL_BUILD_NAMES.sub(
+        lambda name: "Studio" if name[0].casefold() == "opencode" else "Studio agent", text,
+    )
 
 
 def recovery_delay(attempt):
@@ -448,7 +455,10 @@ class Handler(BaseHTTPRequestHandler):
                 build_id = data.pop("build_id")
                 data.pop("acceptance_profile")
                 data["can_resume"] = bool(data.pop("build_prompt")) and data["status"] == "draft"
-                data["activity"] = self.studio.live_activity(build_id) or json.loads(data["activity"])
+                events = self.studio.live_activity(build_id) or json.loads(data["activity"])
+                data["activity"] = [public_build_text(label) for label in events]
+                data["log"] = public_build_text(data["log"])
+                data["summary"] = public_build_text(data["summary"])
                 data["source"] = json.loads(data["source"])
                 self.write_json(data)
                 return

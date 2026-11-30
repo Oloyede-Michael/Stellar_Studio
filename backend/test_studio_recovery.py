@@ -3,10 +3,15 @@ from unittest.mock import Mock, patch
 
 from contract_agent import AgentBuildError, AgentResult, ModelEndpoint
 from contract_runtime import BuildResult, Stage, read_template
-from studio_server import PAUSED_MESSAGE, run_build
+from studio_server import PAUSED_MESSAGE, public_build_text, run_build
 
 
 class StudioRecoveryTests(unittest.TestCase):
+    def test_existing_activity_uses_studio_names(self):
+        self.assertEqual(public_build_text("Waiting for the Qwen model to start"),
+                         "Waiting for the Studio agent to start")
+        self.assertEqual(public_build_text("Verifying OpenCode's draft"), "Verifying Studio's draft")
+
     def setUp(self):
         self.sources = read_template("starter")
         self.draft = {**self.sources, "src/test.rs": "saved failing test"}
