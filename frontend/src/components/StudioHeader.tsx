@@ -6,14 +6,13 @@ import { Wallet } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { useWallet } from "@/context/WalletContext";
 import { Button } from "@/components/ui/button";
-import { AuthControl } from "@/components/auth/AuthControl";
 
 export function StudioHeader() {
   const wallet = useWallet();
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="studio-topbar studio-glass relative z-20 shrink-0 min-h-16.5 px-[clamp(16px,3vw,34px)] py-3 flex items-center justify-between gap-3 border-b border-[#b990ed]/20">
+    <header className="studio-topbar studio-glass relative z-10 min-h-16.5 px-[clamp(16px,3vw,34px)] py-3 flex items-center justify-between gap-3 border-b border-[#b990ed]/20">
       <Link href="/" aria-label="Stellar Studio home">
         <BrandLogo />
       </Link>
@@ -22,7 +21,6 @@ export function StudioHeader() {
           <span className="w-1.5 h-1.5 bg-[#c69cff] rounded-full" />
           Stellar Testnet
         </span>
-        <AuthControl />
         <Button
           type="button"
           variant="primary"
