@@ -40,12 +40,18 @@ role.addEventListener("change", () => {
   notice.textContent = "";
   render();
 });
-form.addEventListener("submit", (event) => {
-  event.preventDefault();
+function submitRequest() {
   if (role.value !== "borrower" || !form.reportValidity()) return;
   requests.push({ id: requests.length + 1, amount: amount.valueAsNumber, paid: false });
   form.reset();
   notice.textContent = "Loan request submitted.";
   render();
+}
+
+document.querySelector("#submit-request").addEventListener("click", submitRequest);
+amount.addEventListener("keydown", (event) => {
+  if (event.key !== "Enter") return;
+  event.preventDefault();
+  submitRequest();
 });
 render();

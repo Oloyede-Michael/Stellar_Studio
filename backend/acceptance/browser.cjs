@@ -57,11 +57,15 @@ async function main() {
   const preview = readFileSync(file, 'utf8');
   const browser = await chromium.launch({ executablePath: process.env.STELLA_CHROMIUM || '/usr/bin/chromium' });
   const errors = [];
+  const blockedForms = [];
   try {
     const page = await browser.newPage({ acceptDownloads: false });
     page.setDefaultTimeout(5000);
     page.on('pageerror', (error) => {
       if (errors.length < 5) errors.push(error.message.slice(0, 500));
+    });
+    page.on('console', (message) => {
+      if (/Blocked form submission.*allow-forms/i.test(message.text())) blockedForms.push(message.text());
     });
     const srcdoc = (previewHeader + preview).replaceAll('&', '&amp;').replaceAll('"', '&quot;')
       .replaceAll('<', '&lt;').replaceAll('>', '&gt;');
@@ -75,6 +79,22 @@ async function main() {
       await crowdfunding(frame);
       console.log('Crowdfunding browser checks passed for campaign creation, pledging, collection, and refunds.');
     }
+    await frame.locator('button:visible, input:visible').evaluateAll((controls) => {
+      for (const control of controls) {
+        const form = control.form;
+        if (!form || control.type !== 'submit' || control.matches(':disabled') || !control.isConnected) continue;
+        // Probe whether activation reaches native submission even when required fields start empty.
+        const previous = form.noValidate;
+        form.noValidate = true;
+        try {
+          control.click();
+        } finally {
+          form.noValidate = previous;
+        }
+      }
+    });
+    assert.equal(blockedForms.length, 0, 'A preview action tried to submit a form. The Studio iframe blocks ' +
+      'native submission. Use a type="button" click handler and handle Enter in the input.');
     assert.equal(errors.length, 0, 'Preview controls must run without JavaScript errors');
   } catch (error) {
     // Prefer the underlying JavaScript error over later selector or balance failures.

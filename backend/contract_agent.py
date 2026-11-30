@@ -118,6 +118,8 @@ SYSTEM_PROMPT = (
     "Build a matching interactive preview using preview/index.html (an HTML fragment), "
     "preview/style.css and preview/app.js. Use native browser APIs and local files. "
     "The preview is isolated, with no wallet, network, or persistent storage. "
+    "The preview sandbox blocks native form submission, including submit event handlers. Use type=button "
+    "with a JavaScript click handler for local actions, and handle Enter explicitly in single-line fields. "
     "Prioritize the smart contract behavior and authorization tests. For the preview, design around the main "
     "task rather than a generic form. Make every offered control work, update the interface immediately after "
     "an action, and surface the current role, available actions, and results where they matter. "
