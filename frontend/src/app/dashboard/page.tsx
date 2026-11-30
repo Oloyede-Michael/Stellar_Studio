@@ -30,13 +30,13 @@ import {
 const labels = {
   draft: "Draft",
   running: "Building",
-  passed: "Passed",
-  failed: "Failed",
+  passed: "Ready",
+  failed: "Needs attention",
 };
 const tabs = [
   { id: "preview", label: "Preview", icon: Box },
   { id: "code", label: "Source", icon: Code2 },
-  { id: "logs", label: "Build log", icon: Terminal },
+  { id: "logs", label: "Progress", icon: Terminal },
 ] as const;
 type Tab = (typeof tabs)[number]["id"];
 
@@ -126,13 +126,8 @@ export default function Dashboard() {
         receive(next);
         if (next.status === "running") timer = setTimeout(poll, 2000);
         else setTab(next.status === "passed" ? "preview" : "logs");
-      } catch (failure) {
+      } catch {
         if (!active) return;
-        setError(
-          failure instanceof Error
-            ? failure.message
-            : "Build status is unavailable.",
-        );
         timer = setTimeout(poll, 5000);
       }
     }
@@ -487,10 +482,13 @@ export default function Dashboard() {
                         </ol>
                       </section>
                     )}
-                    {(project.log || !building) && (
-                      <pre className="p-3.5 font-mono text-[13px] leading-[1.55] whitespace-pre-wrap wrap-anywhere text-[#e8d9ff]">
-                        {project.log || "Build the project to see compiler and test output."}
-                      </pre>
+                    {project.log && !building && (
+                      <details className="p-3.5">
+                        <summary className="cursor-pointer text-sm text-[#c9bdd5]">Technical details</summary>
+                        <pre className="mt-3 font-mono text-[13px] leading-[1.55] whitespace-pre-wrap wrap-anywhere text-[#e8d9ff]">
+                          {project.log}
+                        </pre>
+                      </details>
                     )}
                   </div>
                 )}

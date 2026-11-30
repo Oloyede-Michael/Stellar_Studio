@@ -8,6 +8,7 @@ from pathlib import Path
 import modal
 
 PORT = 8000
+KV_CACHE_BYTES = 16 * 1024**3
 MODEL = "Qwen/Qwen3.8-27B-FP8"
 REVISION = "c3a462cc3d38cf351f3b26cbd763469eeb74ef81"
 SERVED_NAME = "stella-studio-qwen"
@@ -33,7 +34,7 @@ image = (
     gpu="RTX-PRO-6000",
     routing_region="us-east",
     cpu=(2, 8),
-    memory=(8192, 32768),
+    memory=(8192, 49152),
     port=PORT,
     startup_timeout=900,
     target_concurrency=2,
@@ -59,6 +60,7 @@ class Inference:
         self.process = subprocess.Popen([
             "vllm", "serve", str(SNAPSHOT), "--tokenizer", str(SNAPSHOT), "--served-model-name", SERVED_NAME,
             "--host", "0.0.0.0", "--port", str(PORT), "--max-model-len", "32768",
+            "--safetensors-load-strategy", "prefetch", "--kv-cache-memory-bytes", str(KV_CACHE_BYTES),
             "--max-num-seqs", "4", "--language-model-only", "--enable-prefix-caching",
             "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder",
             "--reasoning-parser", "qwen3",
