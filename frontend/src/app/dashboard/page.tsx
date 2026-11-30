@@ -18,14 +18,13 @@ import { StudioHomeLink, StudioToolsMenu } from "@/components/StudioToolsMenu";
 import { ContractDeployment } from "@/components/ContractDeployment";
 import { DashboardHome } from "@/components/dashboard/DashboardHome";
 import { Button } from "@/components/ui/button";
-import { Input, Textarea, inputVariants } from "@/components/ui/input";
+import { Input, Textarea } from "@/components/ui/input";
 import {
   loadWorkspace,
   PREVIEW_HEADER,
   workspaceRequest,
   type Project,
   type ProjectSummary,
-  type ProjectTemplate,
 } from "@/services/workspace";
 
 const labels = {
@@ -49,11 +48,10 @@ export default function Dashboard() {
   const [source, setSource] = useState<Record<string, string>>({});
   const [agentEnabled, setAgentEnabled] = useState(false);
   const [working, setWorking] = useState(true);
-  const [newProject, setNewProject] = useState(false);
+  const [newProjectPrompt, setNewProjectPrompt] = useState<string | null>(null);
+  const projectNameInput = useRef<HTMLInputElement>(null);
   const [name, setName] = useState("");
-  const [templates, setTemplates] = useState<ProjectTemplate[]>([]);
-  const [templateId, setTemplateId] = useState("starter");
-  const selectedTemplate = templates.find((template) => template.id === templateId);
+  const [homePrompt, setHomePrompt] = useState("");
   const [prompt, setPrompt] = useState("");
   const [file, setFile] = useState("src/lib.rs");
   const [tab, setTab] = useState<Tab>("preview");
@@ -91,7 +89,6 @@ export default function Dashboard() {
         if (!active) return;
         setProjects(workspace.projects);
         setAgentEnabled(workspace.agent_enabled);
-        setTemplates(workspace.templates ?? []);
       } catch (failure) {
         if (active)
           setError(
@@ -113,6 +110,10 @@ export default function Dashboard() {
   useEffect(() => {
     if (!home) projectHeading.current?.focus();
   }, [home, projectId]);
+
+  useEffect(() => {
+    if (newProjectPrompt !== null) projectNameInput.current?.focus();
+  }, [newProjectPrompt]);
 
   useEffect(() => {
     if (!projectId || !building) return;
@@ -180,36 +181,36 @@ export default function Dashboard() {
     });
   }
 
-  function createProject(projectName: string, template?: ProjectTemplate) {
+  function startProject(initialPrompt: string) {
+    if (newProjectPrompt === initialPrompt) {
+      projectNameInput.current?.focus();
+      return;
+    }
+    setNewProjectPrompt(initialPrompt);
+  }
+
+  function create(event: FormEvent) {
+    event.preventDefault();
+    const projectName = name.trim();
+    if (!projectName || newProjectPrompt === null || working || building) return;
     if (
       changed &&
       !window.confirm("Open the new project and discard unsaved edits?")
     )
       return;
-    const templateId = template?.id ?? "starter";
-    const initialPrompt = template
-      ? template.prompt ??
-        `Build the ${template.name} Soroban project on Stellar Testnet. ${template.description} Include contract tests and a browser preview.`
-      : "";
     void perform(async () => {
       const created = await workspaceRequest<{ id: string }>(
         "/projects",
         "POST",
-        { name: projectName, template_id: templateId },
+        { name: projectName },
       );
       openProject(
         await workspaceRequest<Project>(`/projects/${created.id}`),
-        initialPrompt,
+        newProjectPrompt,
       );
-      setNewProject(false);
+      setNewProjectPrompt(null);
       setName("");
-      setTemplateId("starter");
     });
-  }
-
-  function create(event: FormEvent) {
-    event.preventDefault();
-    createProject(name, selectedTemplate);
   }
 
   function allowTools() {
@@ -250,15 +251,15 @@ export default function Dashboard() {
             <Button
               size="sm"
               aria-label="New project"
-              aria-expanded={newProject}
+              aria-expanded={newProjectPrompt !== null}
               data-sky-target=""
               disabled={working || building}
-              onClick={() => setNewProject((open) => !open)}
+              onClick={() => setNewProjectPrompt((draft) => draft === null ? "" : null)}
             >
               <Plus size={17} />
             </Button>
           </div>
-          {newProject && (
+          {newProjectPrompt !== null && (
             <form className="grid gap-2 py-2" onSubmit={create}>
               <label
                 className="text-xs text-neutral-300"
@@ -267,6 +268,7 @@ export default function Dashboard() {
                 Project name
               </label>
               <Input
+                ref={projectNameInput}
                 className="w-full"
                 id="project-name"
                 required
@@ -275,28 +277,7 @@ export default function Dashboard() {
                 value={name}
                 onChange={(event) => setName(event.target.value)}
               />
-              {selectedTemplate && (
-                <>
-                  <label className="text-xs text-neutral-300" htmlFor="project-template">
-                    Template
-                  </label>
-                  <select
-                    id="project-template"
-                    className={inputVariants({ className: "w-full" })}
-                    value={templateId}
-                    aria-describedby="project-template-description"
-                    onChange={(event) => setTemplateId(event.target.value)}
-                  >
-                    {templates.map((template) => (
-                      <option key={template.id} value={template.id}>{template.name}</option>
-                    ))}
-                  </select>
-                  <p id="project-template-description" className="text-xs text-neutral-400">
-                    {selectedTemplate.description}
-                  </p>
-                </>
-              )}
-              <Button variant="primary" disabled={working || building}>
+              <Button variant="primary" disabled={working || building || !name.trim()}>
                 Create project
               </Button>
             </form>
@@ -342,10 +323,10 @@ export default function Dashboard() {
           )}
           {home || !project ? (
             <DashboardHome
-              templates={templates}
-              working={working}
-              building={building}
-              create={(template) => createProject(template.name, template)}
+              prompt={homePrompt}
+              setPrompt={setHomePrompt}
+              canStart={!working && !building}
+              startProject={startProject}
               allowTools={allowTools}
             />
           ) : (

@@ -139,7 +139,7 @@ class AgentTests(unittest.TestCase):
             {"tool_calls": [write("preview/index.html", "markup"), write("preview/app.js", "script"),
                             tool("build_and_test", {}, "final")]},
         ]
-        result = build_contract("Build a crowdfunding dApp.", self.runtime, self.endpoint)
+        result = build_contract("Make an event check-in page. Give me a preview I can try.", self.runtime, self.endpoint)
         followup = self.endpoint.next_message.call_args_list[1].args[0]
         remaining = json.loads(next(message["content"] for message in followup
                                     if message.get("tool_call_id") == "intermediate"))["remaining_work"]
@@ -167,6 +167,21 @@ class AgentTests(unittest.TestCase):
         self.assertEqual(fixed, result.sources["preview/app.js"])
         for call in self.runtime.build_and_test.call_args_list:
             self.assertEqual(CROWDFUNDING, call.kwargs["acceptance_profile"])
+
+    def test_preview_revision_receives_interaction_guide(self):
+        initial = self.sources.copy()
+        self.endpoint.next_message.return_value = {"tool_calls": [
+            tool("replace_source", {"path": "preview/index.html", "source": "<main>Receipt workspace</main>"}, "design"),
+            tool("build_and_test", {}, "verify"),
+        ]}
+        result = build_contract("Polish the delivery receipt UI. Keep the contract and tests unchanged.",
+                                self.runtime, self.endpoint)
+        system = self.endpoint.next_message.call_args.args[0][0]["content"]
+        self.assertIn("Studio preview design reference", system)
+        self.assertIn("switching roles", system)
+        self.assertIn("Keep the confirmed receipt visible and locked", system)
+        self.assertEqual(initial["src/lib.rs"], result.sources["src/lib.rs"])
+        self.assertEqual(initial["src/test.rs"], result.sources["src/test.rs"])
 
     def test_crowdfunding_suite_selected_from_request_or_existing_contract(self):
         self.assertIsNone(project_suite("Build an account counter.", self.sources))
@@ -222,6 +237,23 @@ class AgentTests(unittest.TestCase):
         context = repair_context(diagnostics, {"src/lib.rs": "#[contracttype]"})
         self.assertIn("current_contract_address()", context)
         self.assertIn("Pledge((u32, Address))", context)
+
+    def test_failed_authorization_assertion_is_preserved_and_explained(self):
+        log = (
+            "running tests\n" + "test test::another_case ... ok\n" * 250
+            + "---- test::wrong_signer_cannot_cancel stdout ----\n"
+            "thread 'test::wrong_signer_cannot_cancel' panicked at src/test.rs:7:5:\n"
+            "assertion `left == right` failed\n  left: Err(Err(Abort))\n right: Err(Ok(NotReserved))\n"
+            + "snapshot detail\n" * 250 + "error: test failed, to rerun pass `--lib`\n"
+        )
+        diagnostics = build_output(BuildResult(Stage(0, ""), tests=Stage(101, log)))
+        self.assertIn("wrong_signer_cannot_cancel", diagnostics["log"])
+        self.assertIn("Err(Err(Abort))", diagnostics["log"])
+        self.assertIn("Err(Ok(NotReserved))", diagnostics["log"])
+        guidance = repair_context(diagnostics, self.sources)
+        self.assertIn("require_auth", guidance)
+        self.assertIn("owner's record and counters are unchanged", guidance)
+        self.assertIn("typed domain error separately", guidance)
 
     def test_rejected_context_returns_a_safe_user_facing_error(self):
         endpoint = ModelEndpoint("https://model.example/v1", "stella-studio-qwen")

@@ -14,11 +14,9 @@ export type Project = ProjectSummary & {
   wasm_hash: string | null;
 };
 
-export type ProjectTemplate = { id: string; name: string; description: string; prompt?: string };
 type WorkspaceSummary = {
   projects: ProjectSummary[];
   agent_enabled: boolean;
-  templates?: ProjectTemplate[];
 };
 
 export async function workspaceRequest<T>(

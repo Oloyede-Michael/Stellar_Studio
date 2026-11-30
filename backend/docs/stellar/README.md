@@ -6,6 +6,7 @@ These notes use Stellar's official application and agentic-payment guides to hel
 | --- | --- |
 | Build a Rust contract, check who can write, or choose storage | [soroban-contracts](soroban-contracts.md) |
 | Connect a wallet, generate a typed frontend client, sign or deploy | [browser-dapps](browser-dapps.md) |
+| Design the interactive local preview and its role, workflow, and feedback states | [preview-design](preview-design.md) |
 | Make a USDC checkout, add a trustline, or exchange assets in a payment | [classic-payments](classic-payments.md) |
 | Add cash ramps, customer onboarding, quotes or wallet recovery | [wallets-anchors](wallets-anchors.md) |
 | Sign in with a passkey and sponsor transaction fees | [passkey-wallets](passkey-wallets.md) |
