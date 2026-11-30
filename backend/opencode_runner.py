@@ -15,6 +15,7 @@ import modal.experimental
 from modal.exception import Error as ModalError
 from modal.stream_type import StreamType
 
+from acceptance_policy import suite_instructions
 from contract_agent import (
     APP_REQUEST, PREVIEW_REQUEST, RETRYABLE_MODEL_STATUS, AgentBuildError, AgentResult, ModelEndpoint,
     build_contract, build_output, repair_context, repair_sdk_compile_errors,
@@ -24,11 +25,14 @@ from stellar_reference import DOC_TOPICS, read_stellar_docs
 
 OPENCODE_VERSION = "2.4.3"
 MODEL_STARTUP_BUDGET = 300
-OPENCODE_BUDGET = 520
+OPENCODE_BUDGET = 555
 INITIAL_DRAFT_SECONDS = 240
 REPAIR_DRAFT_SECONDS = 75
-MAX_DRAFT_ATTEMPTS = 4
+PREVIEW_DRAFT_SECONDS = 130
+MAX_DRAFT_ATTEMPTS = 6
 STOP_GRACE_SECONDS = 20
+CONTRACT_PATHS = ("src/lib.rs", "src/test.rs")
+PREVIEW_PATHS = ("preview/index.html", "preview/app.js")
 REPAIR_REQUEST = re.compile(r"\b(?:fix|repair|debug|failing|compile error|build error)\b", re.IGNORECASE)
 LOGGER = logging.getLogger(__name__)
 OPENCODE_ENV = {
@@ -116,7 +120,9 @@ STUDIO_INSTRUCTIONS = (
     "Identify each required actor, permission and state transition. Use the smallest public interface that "
     "covers the requested workflow. Write tests for success, explicitly unauthorized actors, and state that "
     "must remain unchanged on failure. Keep negative tests specific. Trace the generated SDK client's error "
-    "type before asserting an exact error. For a user asking to fix tests, preserve the contract unless "
+    "type before asserting an exact error. Use named test parameters with their contract types for MockAuthInvoke "
+    "and pass those same values to the client. Use distinct actors and satisfy other preconditions so each "
+    "business-rule test reaches the intended guard. For a user asking to fix tests, preserve the contract unless "
     "the failure shows that the contract violates the request. "
     "Implement changes directly in the allowed files. Copy techniques from the provided verified examples, "
     "and prefer the workspace's pinned SDK over online examples. If a preview is requested, use native HTML, "
@@ -234,8 +240,11 @@ def build_with_opencode(
         starter = read_template("starter")
         requested_app = bool(APP_REQUEST.search(prompt))
         requested_preview = requested_app or bool(PREVIEW_REQUEST.search(prompt))
-        missing = []
-        if initial != starter and REPAIR_REQUEST.search(prompt):
+        separate_preview = requested_app or (requested_preview and initial == starter)
+        requirements = suite_instructions(acceptance_profile)
+        if requirements:
+            instructions += "\n\n" + requirements
+        if initial != starter and (requested_app or REPAIR_REQUEST.search(prompt)):
             report("Reproducing the existing build")
             verified = runtime.build_and_test(report, acceptance_profile=acceptance_profile)
         server_env = {**OPENCODE_ENV, "OPENCODE_PASSWORD": token_urlsafe(32)}
@@ -271,7 +280,25 @@ def build_with_opencode(
             message = instructions
             diagnostics = build_output(verified) if verified else {}
             stage = diagnostics.get("failed_stage")
-            if stage:
+            contract_missing = any(sources[path] == starter[path] for path in CONTRACT_PATHS)
+            preview_missing = any(sources[path] == starter[path] for path in PREVIEW_PATHS)
+            turn_budget = INITIAL_DRAFT_SECONDS if sources == initial else REPAIR_DRAFT_SECONDS
+            protected = ()
+            if separate_preview and requested_app and contract_missing and not stage:
+                report("OpenCode is drafting the contract and tests")
+                message += ("\n\nIn this turn, implement the smart contract and its tests first. Edit only "
+                            "src/lib.rs and src/test.rs. Studio will request the preview after checking the contract.")
+                protected = tuple(path for path in SOURCE_PATHS if path.startswith("preview/"))
+            elif separate_preview and preview_missing and verified and stage in (None, "browser acceptance", "preview build"):
+                report("OpenCode is building the browser preview")
+                message += ("\n\nIn this turn, only edit files under preview/. The existing contract is the source "
+                            "of truth. Build the requested interactive demo. Update index.html, app.js and style.css "
+                            "together, including the handlers for every visible action.")
+                if stage:
+                    message += "\n\nPreview verification failed:\n" + diagnostics["log"]
+                turn_budget = PREVIEW_DRAFT_SECONDS
+                protected = CONTRACT_PATHS
+            elif stage:
                 report(f"OpenCode is fixing the {stage} failure")
                 message = (
                     f"Fix the specific {stage} failure below. Make the smallest change that addresses the cause "
@@ -281,16 +308,15 @@ def build_with_opencode(
                     f"Original request for context:\n{prompt}\n\n"
                     f"Studio verification failed:\n{diagnostics['log']}\n\n{repair_context(diagnostics, sources)}"
                 )
-            elif missing:
-                report("OpenCode is completing the remaining project files")
-                message += "\n\nComplete only these remaining files: " + ", ".join(missing)
+                if requirements:
+                    message += "\n\n" + requirements
+                turn_budget = REPAIR_DRAFT_SECONDS
             else:
                 report("OpenCode is preparing project changes" if attempt == 0 else "OpenCode is retrying the draft")
             if no_changes:
                 message += ("\n\nThe last session saved no edits. Use the file editing tools now. Make the smallest "
                             "concrete change that advances the request before stopping. Do not just describe the work.")
-            seconds = min(remaining, REPAIR_DRAFT_SECONDS if stage or (attempt and sources != initial)
-                          else INITIAL_DRAFT_SECONDS)
+            seconds = min(remaining, turn_budget)
             process = sandbox.exec(
                 "python", "-c", OPENCODE_REQUEST, json.dumps(message), str(seconds),
                 workdir=PROJECT, env=server_env, timeout=seconds + STOP_GRACE_SECONDS,
@@ -303,6 +329,9 @@ def build_with_opencode(
                 if files.stat(stored).size > MAX_SOURCE_BYTES:
                     raise AgentBuildError(f"OpenCode's {path} exceeds Studio's source limit.", sources, verified)
                 updated[path] = files.read_text(stored)
+                if path in protected and updated[path] != sources[path]:
+                    files.write_text(sources[path], stored)
+                    updated[path] = sources[path]
             no_changes = updated == sources
             if no_changes:
                 LOGGER.info("OpenCode attempt %s saved no changes (exit %s)", attempt + 1, process.returncode)
@@ -324,9 +353,9 @@ def build_with_opencode(
                     verified = runtime.build_and_test(report, acceptance_profile=acceptance_profile)
             expected = []
             if requested_preview:
-                expected.extend(("preview/index.html", "preview/app.js"))
+                expected.extend(PREVIEW_PATHS)
             if requested_app or sources["src/lib.rs"] != starter["src/lib.rs"]:
-                expected.extend(("src/lib.rs", "src/test.rs"))
+                expected.extend(CONTRACT_PATHS)
             missing = [path for path in expected if sources[path] == starter[path]]
             if verified.wasm and not missing and sources != initial:
                 return AgentResult("OpenCode drafted the project and Studio verified the build.", verified, sources)

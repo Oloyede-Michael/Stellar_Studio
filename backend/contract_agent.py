@@ -382,6 +382,13 @@ def repair_context(diagnostics: dict, sources: dict[str, str]) -> str:
                     break
         excerpts.append("Read the verified starter's src/test.rs for a wrong-signer example.")
     if diagnostics.get("failed_stage") == "contract test":
+        if "Error(Auth, InvalidAction)" in log or "Unauthorized function call for address" in log:
+            excerpts.append("The Soroban host rejected the mock authorization. For a test of a business rule, "
+                            "check the mock signer, function name and exact argument values and types. A raw "
+                            "literal such as &1 inside IntoVal defaults to i32 even if the client's argument is "
+                            "u32. Bind the ID, amount and timestamp to typed locals and reuse them in both calls. "
+                            "Satisfy every other rule: for an out-of-stock rejection, use a different member from "
+                            "the one with an active loan. Keep the exact expected domain error and state checks.")
         if re.search(r"(?im)^test \S*(?:duplicate|twice)\S* .*FAILED", log):
             excerpts.append("Read the failing test and trace the repeated call through the contract. "
                             "If the duplicate succeeded, check the existing record or active state before writing. "
