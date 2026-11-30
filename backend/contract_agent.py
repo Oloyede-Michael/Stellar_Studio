@@ -382,6 +382,11 @@ def repair_context(diagnostics: dict, sources: dict[str, str]) -> str:
                     break
         excerpts.append("Read the verified starter's src/test.rs for a wrong-signer example.")
     if diagnostics.get("failed_stage") == "contract test":
+        if "expected `soroban_sdk::Error`" in log and "Err(Ok(" in log:
+            excerpts.append("This generated try_* client returns the SDK Error rather than the local enum. "
+                            "In matches!, bind Err(Ok(actual)) and compare actual in an if guard to "
+                            "soroban_sdk::Error::from_contract_error(ContractError::Variant as u32). "
+                            "Use the existing enum and variant from this contract. Keep the exact error check.")
         if "`with_mut`" in log or "`set_timestamp`" in log:
             excerpts.append("Import soroban_sdk::testutils::Ledger for test ledger methods. "
                             "Prefer env.ledger().set_timestamp(value) for deadline tests.")

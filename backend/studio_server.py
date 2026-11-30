@@ -168,7 +168,8 @@ def build_log(build):
     )
 
 
-def run_build(runtimes, owner, project_id, sources, prompt, publish=None, *, acceptance_profile=None):
+def run_build(runtimes, owner, project_id, sources, prompt, publish=None, *,
+              acceptance_profile=None, agent_runner=build_contract):
     activity = []
 
     def report(label):
@@ -191,8 +192,8 @@ def run_build(runtimes, owner, project_id, sources, prompt, publish=None, *, acc
             runtime.replace_source(path, contents)
         summary = ""
         if prompt:
-            result = build_contract(prompt, runtime, ModelEndpoint.from_environment(), report,
-                                    acceptance_profile=acceptance_profile)
+            result = agent_runner(prompt, runtime, ModelEndpoint.from_environment(), report,
+                                  acceptance_profile=acceptance_profile)
             sources, summary, build = result.sources, result.summary, result.build
         else:
             build = runtime.build_and_test(report, acceptance_profile=acceptance_profile)

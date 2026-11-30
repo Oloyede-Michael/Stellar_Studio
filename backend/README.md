@@ -77,6 +77,8 @@ python -m modal deploy --env main --strategy=recreate modal_backend.py
 
 `STELLA_MODEL_URL_OVERRIDE` lets an existing deployment reuse its model name and proxy token while replacing the URL stored in the secret. If the secret already points to the RTX endpoint, omit the override.
 
+Modal deployments with `STELLA_MODEL_SECRET` use OpenCode for **Generate and test** by default. OpenCode receives the current source, pinned Stellar guidance, verified examples, and compiler diagnostics. Modal injects the model credential on outbound requests to the configured Qwen endpoint. OpenCode edits project source, and Studio verifies the draft in its offline compiler and acceptance sandbox before publishing artifacts. Studio saves the latest draft if the repair run ends without a passing build. Set `STELLA_AGENT_RUNNER=studio` to use the previous agent.
+
 The CLI exports the generated Rust project and Wasm under `build/generated` after a passing build. Use `--output` to give another run its own destination.
 
 ## Stellar references
