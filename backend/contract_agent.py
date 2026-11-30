@@ -29,7 +29,7 @@ RECHECK_AFTER_REPAIR_TURNS = 5
 MODEL_OUTPUT_TOKENS = 4096
 HISTORY_LIMIT_BYTES = 45_000
 SOURCE_PAGE_CHARS = 8_000
-APP_REQUEST = re.compile(r"\b(?:build|create|generate|implement)\s+[^.\n]{0,80}"
+APP_REQUEST = re.compile(r"\b(?:build|make|create|generate|implement)\s+[^.\n]{0,80}"
                          r"\b(?:dapp|app(?:lication)?)\b", re.IGNORECASE)
 PREVIEW_REQUEST = re.compile(r"\b(?:build|create|add|generate|implement|give|show|include)\s+[^.\n]{0,80}"
                              r"\b(?:preview|web interface)\b", re.IGNORECASE)
@@ -265,6 +265,10 @@ class AgentBuildError(RuntimeError):
         super().__init__(message)
         self.sources = sources
         self.last_build = last_build
+
+
+class AgentUnavailable(AgentBuildError):
+    """The model could not become ready for this build worker."""
 
 
 def compact_diagnostics(log: str) -> str:

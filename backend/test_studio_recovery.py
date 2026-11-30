@@ -1,7 +1,7 @@
 import unittest
 from unittest.mock import Mock, patch
 
-from contract_agent import AgentBuildError, AgentResult, ModelEndpoint
+from contract_agent import AgentBuildError, AgentResult, AgentUnavailable, ModelEndpoint
 from contract_runtime import BuildResult, Stage, read_template
 from studio_server import PAUSED_MESSAGE, public_build_text, run_build
 
@@ -51,3 +51,10 @@ class StudioRecoveryTests(unittest.TestCase):
         self.assertEqual(runner.call_count, 3)
         self.assertEqual(result[:3], (self.draft, "draft", PAUSED_MESSAGE))
         self.assertEqual(result[4:7], (None, None, None))
+
+    def test_agent_availability_does_not_repeat_the_startup_wait_in_one_worker(self):
+        runner = Mock(side_effect=AgentUnavailable("Still starting", self.draft, None))
+        with patch("studio_server.ModelEndpoint.from_environment", return_value=self.endpoint):
+            result = run_build(Mock(), "owner", "project", self.sources, "Make an app.", agent_runner=runner)
+        runner.assert_called_once()
+        self.assertEqual(result[:3], (self.draft, "draft", PAUSED_MESSAGE))

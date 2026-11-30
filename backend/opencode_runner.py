@@ -17,7 +17,7 @@ from modal.stream_type import StreamType
 
 from acceptance_policy import suite_instructions
 from contract_agent import (
-    APP_REQUEST, PREVIEW_REQUEST, RETRYABLE_MODEL_STATUS, AgentBuildError, AgentResult, ModelEndpoint,
+    APP_REQUEST, PREVIEW_REQUEST, RETRYABLE_MODEL_STATUS, AgentBuildError, AgentResult, AgentUnavailable, ModelEndpoint,
     build_contract, build_output, repair_context, repair_sdk_compile_errors,
 )
 from contract_runtime import MAX_SOURCE_BYTES, PROJECT, SOURCE_PATHS, STARTER, TEMPLATES, ContractRuntime, read_template
@@ -33,6 +33,8 @@ MAX_DRAFT_ATTEMPTS = 6
 STOP_GRACE_SECONDS = 20
 CONTRACT_PATHS = ("src/lib.rs", "src/test.rs")
 PREVIEW_PATHS = ("preview/index.html", "preview/app.js")
+PREVIEW_FILES = tuple(path for path in SOURCE_PATHS if path.startswith("preview/"))
+PREVIEW_WORKSPACE = "/workspace/preview-draft"
 REPAIR_REQUEST = re.compile(r"\b(?:fix|repair|debug|failing|compile error|build error)\b", re.IGNORECASE)
 LOGGER = logging.getLogger(__name__)
 OPENCODE_ENV = {
@@ -133,7 +135,7 @@ STUDIO_INSTRUCTIONS = (
 )
 
 
-def opencode_config(model: str) -> dict:
+def opencode_config(model: str, paths=SOURCE_PATHS) -> dict:
     return {
         "model": "studio/contract",
         "default_agent": "studio",
@@ -152,7 +154,7 @@ def opencode_config(model: str) -> dict:
         "permissions": [
             {"action": "*", "resource": "*", "effect": "deny"},
             *({"action": action, "resource": "*", "effect": "allow"} for action in ("read", "glob", "grep")),
-            *({"action": "edit", "resource": path, "effect": "allow"} for path in SOURCE_PATHS),
+            *({"action": "edit", "resource": path, "effect": "allow"} for path in paths),
         ],
     }
 
@@ -213,7 +215,7 @@ def build_with_opencode(
     try:
         wait_for_model(endpoint, report)
     except RuntimeError as error:
-        raise AgentBuildError(str(error), sources, verified) from error
+        raise AgentUnavailable(str(error), sources, verified) from error
     try:
         deadline = monotonic() + OPENCODE_BUDGET
         report("Opening your Studio workspace")
@@ -244,6 +246,14 @@ def build_with_opencode(
         requirements = suite_instructions(acceptance_profile)
         if requirements:
             instructions += "\n\n" + requirements
+        if initial == starter and requested_app:
+            files.make_directory(PREVIEW_WORKSPACE)
+            files.make_directory(f"{PREVIEW_WORKSPACE}/preview")
+            files.write_text(json.dumps(opencode_config(endpoint.model, PREVIEW_FILES)), f"{PREVIEW_WORKSPACE}/opencode.json")
+            for path in PREVIEW_FILES:
+                files.write_text(initial[path], f"{PREVIEW_WORKSPACE}/{path}")
+            files.make_directory(f"{PREVIEW_WORKSPACE}/stellar-reference")
+            files.write_text(read_stellar_docs("preview-design"), f"{PREVIEW_WORKSPACE}/stellar-reference/preview-design.md")
         if initial != starter and (requested_app or REPAIR_REQUEST.search(prompt)):
             report("Reproducing the existing build")
             verified = runtime.build_and_test(report, acceptance_profile=acceptance_profile)
@@ -272,6 +282,14 @@ def build_with_opencode(
         )
         if ready.wait():
             raise AgentBuildError("The isolated OpenCode server did not start.", sources, verified)
+
+        def start_draft(message, workdir, seconds):
+            return sandbox.exec(
+                "python", "-c", OPENCODE_REQUEST, json.dumps(message), str(seconds),
+                workdir=workdir, env=server_env, timeout=seconds + STOP_GRACE_SECONDS,
+                stdout=StreamType.DEVNULL, stderr=StreamType.DEVNULL,
+            )
+
         no_changes = False
         for attempt in range(MAX_DRAFT_ATTEMPTS):
             remaining = int(deadline - monotonic()) - STOP_GRACE_SECONDS
@@ -284,11 +302,21 @@ def build_with_opencode(
             preview_missing = any(sources[path] == starter[path] for path in PREVIEW_PATHS)
             turn_budget = INITIAL_DRAFT_SECONDS if sources == initial else REPAIR_DRAFT_SECONDS
             protected = ()
+            preview_process = None
             if separate_preview and requested_app and contract_missing and not stage:
-                report("Studio is drafting the contract and tests")
+                if attempt == 0 and initial == starter:
+                    report("Studio is drafting the contract and preview")
+                    preview_process = start_draft(
+                        f"{prompt}\n\nBuild just the simulated browser preview. Edit only preview/index.html, "
+                        "preview/app.js, and preview/style.css. Use stellar-reference/preview-design.md. "
+                        "Keep the interface compact and exercise the requested roles and actions. " + requirements,
+                        PREVIEW_WORKSPACE, min(remaining, PREVIEW_DRAFT_SECONDS),
+                    )
+                else:
+                    report("Studio is drafting the contract and tests")
                 message += ("\n\nIn this turn, implement the smart contract and its tests first. Edit only "
-                            "src/lib.rs and src/test.rs. Studio will request the preview after checking the contract.")
-                protected = tuple(path for path in SOURCE_PATHS if path.startswith("preview/"))
+                            "src/lib.rs and src/test.rs. Studio will combine the contract with the separate preview.")
+                protected = PREVIEW_FILES
             elif separate_preview and preview_missing and verified and stage in (None, "browser acceptance", "preview build"):
                 report("Studio is building the browser preview")
                 message += ("\n\nIn this turn, only edit files under preview/. The existing contract is the source "
@@ -317,12 +345,16 @@ def build_with_opencode(
                 message += ("\n\nThe last session saved no edits. Use the file editing tools now. Make the smallest "
                             "concrete change that advances the request before stopping. Do not just describe the work.")
             seconds = min(remaining, turn_budget)
-            process = sandbox.exec(
-                "python", "-c", OPENCODE_REQUEST, json.dumps(message), str(seconds),
-                workdir=PROJECT, env=server_env, timeout=seconds + STOP_GRACE_SECONDS,
-                stdout=StreamType.DEVNULL, stderr=StreamType.DEVNULL,
-            )
+            process = start_draft(message, PROJECT, seconds)
             process.wait()
+            if preview_process:
+                preview_process.wait()
+                protected = ()
+                for path in PREVIEW_FILES:
+                    local_preview = f"{PREVIEW_WORKSPACE}/{path}"
+                    contents = (files.read_text(local_preview) if files.stat(local_preview).size <= MAX_SOURCE_BYTES
+                                else initial[path])
+                    files.write_text(contents, f"{PROJECT}/{path}")
             updated = {}
             for path in SOURCE_PATHS:
                 stored = f"{PROJECT}/{path}"

@@ -20,7 +20,7 @@ from uuid import uuid4
 import modal
 
 from acceptance_policy import project_suite
-from contract_agent import AgentBuildError, ModelEndpoint, build_contract, build_output
+from contract_agent import AgentBuildError, AgentUnavailable, ModelEndpoint, build_contract, build_output
 from contract_runtime import MAX_SOURCE_BYTES, SOURCE_PATHS, TEMPLATES, UserRuntimes, read_template
 
 ROOT = Path(__file__).resolve().parent
@@ -92,6 +92,9 @@ class Studio:
                 db.execute("ALTER TABLE projects ADD COLUMN acceptance_profile TEXT")
             if "build_prompt" not in columns:
                 db.execute("ALTER TABLE projects ADD COLUMN build_prompt TEXT NOT NULL DEFAULT ''")
+            if "latest_request" not in columns:
+                db.execute("ALTER TABLE projects ADD COLUMN latest_request TEXT NOT NULL DEFAULT ''")
+                db.execute("UPDATE projects SET latest_request=build_prompt WHERE build_prompt!=''")
             db.execute("""UPDATE projects SET status='failed', log='Build interrupted by a server restart.'
                           WHERE status='running' AND build_id IS NULL AND build_prompt=''""")
 
@@ -142,7 +145,7 @@ class Studio:
     def project(db, owner: str, project_id: str, *, artifact: bool = False):
         fields = "wasm" if artifact else (
             "id, name, source, status, log, summary, wasm_hash, preview, updated_at, build_id, activity, "
-            "acceptance_profile, build_prompt"
+            "acceptance_profile, build_prompt, latest_request"
         )
         row = db.execute(f"SELECT {fields} FROM projects WHERE owner=? AND id=?", (owner, project_id)).fetchone()
         if row is None:
@@ -312,6 +315,8 @@ def run_build(runtimes, owner, project_id, sources, prompt, publish=None, *,
                         return (result.sources, "passed", build_log(build), result.summary,
                                 build.wasm, build.wasm_sha256, build.preview, activity)
                     raise AgentBuildError("Project verification is incomplete.", result.sources, build)
+                except AgentUnavailable as error:
+                    return (*paused_build(error.sources), activity)
                 except AgentBuildError as error:
                     sources = error.sources
                     diagnostics = build_output(error.last_build).get("log", "") if error.last_build else ""
@@ -454,7 +459,9 @@ class Handler(BaseHTTPRequestHandler):
                 data = dict(row)
                 build_id = data.pop("build_id")
                 data.pop("acceptance_profile")
-                data["can_resume"] = bool(data.pop("build_prompt")) and data["status"] == "draft"
+                build_prompt = data.pop("build_prompt")
+                data["can_resume"] = bool(build_prompt) and data["status"] == "draft"
+                data["latest_request"] = data["latest_request"] or build_prompt
                 events = self.studio.live_activity(build_id) or json.loads(data["activity"])
                 data["activity"] = [public_build_text(label) for label in events]
                 data["log"] = public_build_text(data["log"])
@@ -493,10 +500,11 @@ class Handler(BaseHTTPRequestHandler):
                                 if action and self.studio.spawn_build else None)
                     db.execute("""UPDATE projects SET source=?, status=?, log='', summary='', activity='[]', wasm=NULL,
                                 wasm_hash=NULL, preview=NULL, build_id=?, acceptance_profile=?, build_prompt=?,
+                                latest_request=CASE WHEN ?!='' THEN ? ELSE latest_request END,
                                 updated_at=CURRENT_TIMESTAMP
                                 WHERE id=? AND owner=?""",
                                (json.dumps(source), "running" if action else "draft", build_id, acceptance_profile,
-                                prompt if action else "",
+                                prompt if action else "", prompt if action else "", prompt,
                                 project_id, owner))
             if action == "build" and self.studio.jobs is not None:
                 self.studio.jobs.submit(self.studio.build, owner, project_id, source, prompt, acceptance_profile)

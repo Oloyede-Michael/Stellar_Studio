@@ -1,4 +1,4 @@
-"""Serve Studio's Qwen model on a single RTX PRO 6000."""
+"""Serve Studio's FP8 model on one available GPU."""
 
 import json
 import os
@@ -8,7 +8,7 @@ from pathlib import Path
 import modal
 
 PORT = 8000
-KV_CACHE_BYTES = 16 * 1024**3
+KV_CACHE_BYTES = 10 * 1024**3
 MODEL = "Qwen/Qwen3.8-27B-FP8"
 REVISION = "c3a462cc3d38cf351f3b26cbd763469eeb74ef81"
 SERVED_NAME = "stella-studio-qwen"
@@ -31,7 +31,7 @@ image = (
 
 @app.server(
     image=image,
-    gpu="RTX-PRO-6000",
+    gpu=["RTX-PRO-6000", "L40S"],
     routing_region="us-east",
     cpu=(2, 8),
     memory=(8192, 49152),
