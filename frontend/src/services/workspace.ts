@@ -9,7 +9,6 @@ export type Project = ProjectSummary & {
   source: Record<string, string>;
   log: string;
   activity?: string[];
-  can_resume?: boolean;
   summary: string;
   preview: string | null;
   wasm_hash: string | null;

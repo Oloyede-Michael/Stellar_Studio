@@ -6,13 +6,15 @@ from functools import partial
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
+from time import sleep, time
+from uuid import uuid4
 
 import modal
 
 from contract_runtime import ACCEPTANCE_ROOT, STARTER, TEMPLATE_ROOT, UserRuntimes, acceptance_image
 from contract_agent import build_contract
 from opencode_runner import build_with_opencode
-from studio_server import Handler, Studio, run_build
+from studio_server import Handler, Studio, recovery_delay, run_build
 
 APP_NAME = "stella-studio-api"
 LOGGER = logging.getLogger(__name__)
@@ -22,6 +24,9 @@ app = modal.App(APP_NAME)
 projects = modal.Volume.from_name("stella-studio-projects", create_if_missing=True)
 activity = modal.Dict.from_name("stella-studio-build-activity", create_if_missing=True)
 recovery = modal.Dict.from_name("stella-studio-build-recovery", create_if_missing=True)
+pending_builds = modal.Dict.from_name("stella-studio-pending-builds", create_if_missing=True)
+finished_builds = modal.Dict.from_name("stella-studio-finished-builds", create_if_missing=True)
+JOB_PREFIX = "studio-"
 model_secret_name = os.environ.get("STELLA_MODEL_SECRET", "").strip()
 model_url_override = os.environ.get("STELLA_MODEL_URL_OVERRIDE", "").strip()
 agent_runner_name = os.environ.get("STELLA_AGENT_RUNNER", "opencode" if model_secret_name else "studio").strip()
@@ -46,17 +51,28 @@ def with_workspace_sources(base):
 
 @app.function(image=with_workspace_sources(acceptance_image.pip_install("mcp==1.30.0")), timeout=5400,
               retries=modal.Retries(max_retries=2, initial_delay=5.0), max_containers=2, secrets=model_secrets)
-def build_workspace(owner, project_id, sources, prompt, acceptance_profile=None):
+def build_workspace(owner, project_id, sources, prompt, acceptance_profile=None, *, job_id=None, resume=None):
+    build_id = modal.current_function_call_id()
+    if job_id:
+        # Wait for the dispatcher to register this call before using the GPU.
+        for _ in range(20):
+            job = pending_builds.get(job_id)
+            if not job or (job["call_id"] and job["call_id"] != build_id):
+                return None
+            if job["call_id"] == build_id:
+                break
+            sleep(0.5)
+        else:
+            return None
     # Model inference runs outside the sandbox and can outlast an idle timeout.
     deployed_app = modal.App.lookup(APP_NAME)
     runtimes = UserRuntimes(deployed_app, idle_timeout=None)
     runner = (partial(build_with_opencode, modal_app=deployed_app, model_secret_name=model_secret_name)
               if agent_runner_name == "opencode" else build_contract)
-    build_id = modal.current_function_call_id()
     try:
         return run_build(runtimes, owner, project_id, sources, prompt,
                          lambda events: activity.put(build_id, events), acceptance_profile=acceptance_profile,
-                         agent_runner=runner, recovery=recovery.get(build_id) if prompt else None,
+                         agent_runner=runner, recovery=(recovery.get(build_id) or resume) if prompt else None,
                          save_recovery=lambda saved: recovery.put(build_id, saved))
     finally:
         try:
@@ -65,12 +81,103 @@ def build_workspace(owner, project_id, sources, prompt, acceptance_profile=None)
             LOGGER.warning("Could not release the build sandbox")
 
 
-def enqueue_build(owner, project_id, sources, prompt, acceptance_profile):
-    return build_workspace.spawn(owner, project_id, sources, prompt, acceptance_profile).object_id
+def enqueue_build(owner, project_id, sources, prompt, acceptance_profile, *, previous_call_id=None):
+    inputs = (owner, project_id, sources, prompt, acceptance_profile)
+    if not prompt:
+        return build_workspace.spawn(*inputs).object_id
+    job_id = JOB_PREFIX + uuid4().hex
+    pending_builds.put(job_id, {"inputs": inputs, "call_id": previous_call_id,
+                                "retry_at": 0, "retries": 0, "resume": None})
+    try:
+        dispatch_builds.spawn()
+    except modal.exception.Error:
+        LOGGER.warning("The scheduled dispatcher will start the queued build")
+    return job_id
+
+
+def poll_worker(call_id):
+    try:
+        return modal.FunctionCall.from_id(call_id).get(timeout=0)
+    except (modal.exception.FunctionTimeoutError, modal.exception.OutputExpiredError):
+        return None
+    except (TimeoutError, modal.exception.TimeoutError, modal.exception.ConnectionError, modal.exception.ServiceError):
+        raise TimeoutError from None
+    except Exception as error:
+        LOGGER.warning("Build worker ended: %s", type(error).__name__)
+        return None
+
+
+def verified_result(result):
+    return result and result[1] == "passed" and result[4] is not None
+
+
+def advance_build(job_id, job, now):
+    call_id = job["call_id"]
+    if not call_id:
+        if job["retry_at"] <= now:
+            call = build_workspace.spawn(*job["inputs"], job_id=job_id, resume=job["resume"])
+            pending_builds.put(job_id, {**job, "call_id": call.object_id})
+        return
+    try:
+        result = poll_worker(call_id)
+    except TimeoutError:
+        return
+    if verified_result(result):
+        try:
+            finished_builds.put(job_id, {"result": result})
+        except modal.exception.RequestSizeError:
+            finished_builds.put(job_id, {"call_id": call_id})
+        pending_builds.pop(job_id, None)
+        recovery.pop(call_id, None)
+        return
+    saved = recovery.get(call_id) or job["resume"] or {}
+    inputs = job["inputs"]
+    sources = result[0] if result else saved.get("sources", inputs[2])
+    attempts = job["retries"] + 1
+    pending_builds.put(job_id, {
+        "inputs": (*inputs[:2], sources, *inputs[3:]), "call_id": None,
+        "retry_at": now + recovery_delay(attempts - 1), "retries": attempts,
+        "resume": {"sources": sources, "diagnostics": saved.get("diagnostics", ""), "next_turn": 1},
+    })
+    recovery.pop(call_id, None)
+
+
+@app.function(schedule=modal.Period(minutes=1), timeout=120, max_containers=1,
+              image=with_workspace_sources(modal.Image.debian_slim(python_version="3.11")))
+def dispatch_builds():
+    for job_id, job in pending_builds.items():
+        try:
+            advance_build(job_id, job, time())
+        except Exception:
+            LOGGER.warning("Could not dispatch a Studio build this cycle")
 
 
 def fetch_build(build_id):
+    if build_id.startswith(JOB_PREFIX):
+        pending = pending_builds.get(build_id)
+        result = finished_builds.get(build_id)
+        if result:
+            if "result" in result:
+                return result["result"]
+            build_id = result["call_id"]
+        elif pending is not None:
+            if pending["call_id"]:
+                result = poll_worker(pending["call_id"])
+                if verified_result(result):
+                    return result
+            raise TimeoutError
+        else:
+            raise modal.exception.OutputExpiredError("The saved build record expired.")
     return modal.FunctionCall.from_id(build_id).get(timeout=0)
+
+
+def fetch_activity(build_id):
+    if build_id.startswith(JOB_PREFIX):
+        job = pending_builds.get(build_id)
+        if not job or not job["call_id"]:
+            return ["Studio is working on your project"]
+        build_id = job["call_id"]
+    return activity.get(build_id)
 
 
 @app.function(
@@ -82,7 +189,8 @@ def fetch_build(build_id):
 @modal.web_server(PORT, label="stella-studio-api", startup_timeout=60, requires_proxy_auth=True)
 def workspace_api():
     Handler.studio = Studio(STORE / "studio.sqlite3", spawn_build=enqueue_build,
-                            fetch_build=fetch_build, fetch_activity=activity.get, fetch_recovery=recovery.get,
-                            checkpoint=projects.commit)
+                            fetch_build=fetch_build, fetch_activity=fetch_activity, fetch_recovery=recovery.get,
+                            adopt_build=enqueue_build, checkpoint=projects.commit)
     server = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
     Thread(target=server.serve_forever, daemon=True).start()
+    Thread(target=Handler.studio.recover_existing, daemon=True).start()

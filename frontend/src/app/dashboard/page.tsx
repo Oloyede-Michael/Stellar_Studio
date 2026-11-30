@@ -212,13 +212,11 @@ export default function Dashboard() {
     return !changed || window.confirm("Leave the project with unsaved changes?");
   }
 
-  function update(action: "save" | "build" | "agent" | "resume") {
+  function update(action: "save" | "build" | "agent") {
     if (!project) return;
     const path = `/projects/${project.id}`;
     void perform(async () => {
       if (action === "save") await workspaceRequest(path, "PUT", { source });
-      else if (action === "resume")
-        await workspaceRequest(`${path}/build`, "POST", { resume: true });
       else
         await workspaceRequest(`${path}/build`, "POST", {
           source,
@@ -344,18 +342,9 @@ export default function Dashboard() {
                   data-state={project.status}
                   role="status"
                 >
-                  {project.can_resume ? "Draft saved" : labels[project.status]}
+                  {labels[project.status]}
                 </span>
               </div>
-
-              {project.can_resume && (
-                <section className="studio-glass flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[#b990ed]/20 p-3.5">
-                  <p className="text-sm text-[#c9bdd5]">Your draft and request are saved.</p>
-                  <Button disabled={working || changed} onClick={() => update("resume")}>
-                    Continue with Studio
-                  </Button>
-                </section>
-              )}
 
               <section className="studio-glass min-w-0 rounded-2xl border border-[#b990ed]/25">
                 <form
@@ -493,7 +482,7 @@ export default function Dashboard() {
                         </ol>
                       </section>
                     )}
-                    {project.log && !building && !project.can_resume && (
+                    {project.log && !building && (
                       <details className="p-3.5">
                         <summary className="cursor-pointer text-sm text-[#c9bdd5]">Technical details</summary>
                         <pre className="mt-3 font-mono text-[13px] leading-[1.55] whitespace-pre-wrap wrap-anywhere text-[#e8d9ff]">

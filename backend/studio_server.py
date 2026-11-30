@@ -13,7 +13,7 @@ from http import HTTPStatus
 from http.cookies import CookieError, SimpleCookie
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
-from threading import Lock
+from threading import Lock, Timer
 from time import sleep
 from uuid import uuid4
 
@@ -37,7 +37,11 @@ RECOVERY_MESSAGES = (
     "Trying another way to complete your project",
     "Reworking the remaining part of your project",
 )
-PAUSED_MESSAGE = "Studio saved your draft and the original request. You can continue from here."
+PAUSED_MESSAGE = "Studio is working on your project."
+
+
+def recovery_delay(attempt):
+    return min(1800, 30 * 2 ** min(attempt, 6))
 
 
 class RequestError(Exception):
@@ -48,7 +52,7 @@ class RequestError(Exception):
 
 class Studio:
     def __init__(self, database: Path, *, spawn_build=None, fetch_build=None,
-                 fetch_activity=None, fetch_recovery=None, checkpoint=None) -> None:
+                 fetch_activity=None, fetch_recovery=None, adopt_build=None, checkpoint=None) -> None:
         self.database = database
         self.database.parent.mkdir(parents=True, exist_ok=True)
         self.templates = {template["id"]: read_template(template["id"]) for template in TEMPLATES}
@@ -56,12 +60,12 @@ class Studio:
         self.fetch_build = fetch_build
         self.fetch_activity = fetch_activity
         self.fetch_recovery = fetch_recovery
+        self.adopt_build = adopt_build
         self.checkpoint = checkpoint
         self.write_lock = Lock()
         self.jobs = ThreadPoolExecutor(max_workers=2) if spawn_build is None else None
         self.runtime_lock = Lock()
         self.runtimes = None
-        interrupted = []
         with self.db(write=True) as db:
             db.execute("""
                 CREATE TABLE IF NOT EXISTS projects (
@@ -83,15 +87,35 @@ class Studio:
                 db.execute("ALTER TABLE projects ADD COLUMN build_prompt TEXT NOT NULL DEFAULT ''")
             db.execute("""UPDATE projects SET status='failed', log='Build interrupted by a server restart.'
                           WHERE status='running' AND build_id IS NULL AND build_prompt=''""")
-            if self.jobs is not None:
-                interrupted = db.execute("""SELECT owner, id, source, build_prompt, acceptance_profile FROM projects
-                                           WHERE status='running' AND build_id IS NULL AND build_prompt!=''""").fetchall()
-            else:
-                db.execute("""UPDATE projects SET status='draft', log=? WHERE status='running'
-                              AND build_id IS NULL AND build_prompt!=''""", (PAUSED_MESSAGE,))
+
+    def recover_existing(self):
+        with self.db() as db:
+            interrupted = db.execute("""SELECT owner, id, source, build_id FROM projects
+                                        WHERE build_prompt!='' AND (status='draft' OR (status='running'
+                                        AND (build_id IS NULL OR build_id LIKE 'fc-%')))""").fetchall()
         for row in interrupted:
-            self.jobs.submit(self.build, row["owner"], row["id"], json.loads(row["source"]),
-                             row["build_prompt"], row["acceptance_profile"])
+            try:
+                self.resume_in_background(row["owner"], row["id"], row["build_id"], json.loads(row["source"]),
+                                          adopt=self.adopt_build is not None)
+            except Exception:
+                LOGGER.warning("Could not recover a saved Studio build")
+
+    def resume_in_background(self, owner, project_id, previous_id, sources, *, adopt=False):
+        with self.db(write=True) as db:
+            db.execute("BEGIN IMMEDIATE")
+            row = self.project(db, owner, project_id)
+            if row["build_id"] != previous_id or not row["build_prompt"] or row["status"] not in ("running", "draft"):
+                return
+            args = (owner, project_id, sources, row["build_prompt"], row["acceptance_profile"])
+            if adopt and previous_id:
+                build_id = self.adopt_build(*args, previous_call_id=previous_id)
+            else:
+                build_id = self.spawn_build(*args) if self.spawn_build else None
+            db.execute("""UPDATE projects SET status='running', source=?, build_id=?, log='',
+                          activity=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner=?""",
+                       (json.dumps(sources), build_id, json.dumps([PAUSED_MESSAGE]), project_id, owner))
+        if self.jobs is not None:
+            self.jobs.submit(self.build, *args)
 
     @contextmanager
     def db(self, *, write=False):
@@ -118,7 +142,9 @@ class Studio:
             raise RequestError(HTTPStatus.NOT_FOUND, "Project not found.")
         return row
 
-    def build(self, owner: str, project_id: str, sources: dict, prompt: str, acceptance_profile: str | None) -> None:
+    def build(self, owner: str, project_id: str, sources: dict, prompt: str, acceptance_profile: str | None,
+              *, retry=0, recovery=None) -> None:
+        latest = {}
         try:
             with self.runtime_lock:
                 if self.runtimes is None:
@@ -129,14 +155,27 @@ class Studio:
                     db.execute("UPDATE projects SET activity=? WHERE owner=? AND id=? AND status='running'",
                                (json.dumps(activity), owner, project_id))
             def checkpoint_draft(saved):
+                latest.update(saved)
                 with self.db(write=True) as db:
                     db.execute("""UPDATE projects SET source=? WHERE owner=? AND id=?
                                   AND status='running' AND build_id IS NULL""",
                                (json.dumps(saved["sources"]), owner, project_id))
             result = run_build(self.runtimes, owner, project_id, sources, prompt, publish,
-                               acceptance_profile=acceptance_profile, save_recovery=checkpoint_draft)
+                               acceptance_profile=acceptance_profile, recovery=recovery, save_recovery=checkpoint_draft)
         except Exception as error:
             result = paused_build(sources) if prompt else failed_build(sources, error)
+        if prompt and result[1] != "passed":
+            saved = {**latest, "sources": result[0], "next_turn": 1}
+            with self.db(write=True) as db:
+                db.execute("""UPDATE projects SET source=?, activity=? WHERE owner=? AND id=?
+                              AND status='running' AND build_id IS NULL""",
+                           (json.dumps(saved["sources"]), json.dumps([PAUSED_MESSAGE]), owner, project_id))
+            timer = Timer(recovery_delay(retry), self.jobs.submit,
+                          args=(self.build, owner, project_id, saved["sources"], prompt, acceptance_profile),
+                          kwargs={"retry": retry + 1, "recovery": saved})
+            timer.daemon = True
+            timer.start()
+            return
         self.record_build(owner, project_id, None, result)
 
     def record_build(self, owner, project_id, build_id, result):
@@ -165,6 +204,8 @@ class Studio:
         with self.db() as db:
             row = self.project(db, owner, project_id)
         if not row["build_id"]:
+            if row["status"] == "draft" and row["build_prompt"]:
+                self.resume_in_background(owner, project_id, None, json.loads(row["source"]))
             return
         try:
             result = self.fetch_build(row["build_id"])
@@ -172,7 +213,7 @@ class Studio:
             if isinstance(error, (modal.exception.ConnectionError, modal.exception.ServiceError)):
                 LOGGER.warning("Could not read build status temporarily")
                 return
-            if isinstance(error, TimeoutError) and not isinstance(error, modal.exception.FunctionTimeoutError):
+            if isinstance(error, (TimeoutError, modal.exception.TimeoutError)) and not isinstance(error, modal.exception.FunctionTimeoutError):
                 return
             sources = json.loads(row["source"])
             if row["build_prompt"]:
@@ -185,6 +226,9 @@ class Studio:
                 result = paused_build(sources)
             else:
                 result = failed_build(sources, "Studio could not finish this build.")
+        if row["build_prompt"] and (result[1] != "passed" or result[4] is None):
+            self.resume_in_background(owner, project_id, row["build_id"], result[0])
+            return
         if len(result) == 7:
             result = (*result, self.live_activity(row["build_id"]))
         self.record_build(owner, project_id, row["build_id"], result)
@@ -457,6 +501,7 @@ def main():
     parser.add_argument("--db", type=Path, default=ROOT / "data" / "studio.sqlite3")
     options = parser.parse_args()
     Handler.studio = Studio(options.db)
+    Handler.studio.recover_existing()
     with ThreadingHTTPServer(("127.0.0.1", options.port), Handler) as server:
         print(f"Stella Studio workspace API at http://127.0.0.1:{options.port}", flush=True)
         server.serve_forever()
