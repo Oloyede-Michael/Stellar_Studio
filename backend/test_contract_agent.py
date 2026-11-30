@@ -11,6 +11,7 @@ from modal.exception import Error as ModalError
 from acceptance_policy import CROWDFUNDING, project_suite
 from contract_agent import AgentBuildError, ModelBadRequest, ModelEndpoint, build_contract, build_output, repair_context
 from contract_runtime import CAPTURE_COMMAND_OUTPUT, BuildResult, Stage, TEMPLATES, UserRuntimes, read_template
+from stellar_reference import LOOKUP_TOPICS
 
 
 def tool(name, arguments, call_id):
@@ -41,6 +42,49 @@ class AgentTests(unittest.TestCase):
                 self.assertEqual(result.sources, self.sources)
                 self.runtime.build_and_test.assert_called_once()
         self.endpoint.next_message.assert_not_called()
+
+    def test_stellar_lookup_supplies_cached_excerpts_and_sends_only_public_query(self):
+        requests = []
+        lookups = [
+            {"tool_calls": [tool("lookup_stellar_docs", {"topic": "tokens"}, "docs")]},
+            {"tool_calls": [tool("lookup_stellar_docs", {"topic": "tokens"}, "repeat")]},
+            {"tool_calls": [
+                tool("replace_source", {"path": "src/lib.rs", "source": "revised contract"}, "write"),
+                tool("build_and_test", {}, "build"),
+            ]},
+        ]
+
+        def next_message(messages, choice, **kwargs):
+            requests.append(json.loads(json.dumps(messages)))
+            return lookups[len(requests) - 1]
+
+        self.endpoint.next_message.side_effect = next_message
+        excerpts = ("Title: Testing\nLink: https://developers.stellar.org/docs/build/guides/tokens/stellar-asset-contract",)
+        with patch("stellar_reference._search_stellar_docs", return_value=excerpts) as search:
+            result = build_contract("Add transfer support for my private product.", self.runtime, self.endpoint)
+
+        search.assert_awaited_once_with(LOOKUP_TOPICS["tokens"], 8)
+        self.assertIn("Before editing Rust, map each state-changing entrypoint", requests[0][0]["content"])
+        for index in (1, 2):
+            self.assertEqual(list(excerpts), json.loads(requests[index][-1]["content"])["snippets"])
+        self.assertEqual("revised contract", result.sources["src/lib.rs"])
+
+    def test_unavailable_stellar_mcp_leaves_local_docs_and_build_available(self):
+        self.endpoint.next_message.side_effect = [
+            {"tool_calls": [tool("lookup_stellar_docs", {"topic": "authorization"}, "docs")]},
+            {"tool_calls": [
+                tool("replace_source", {"path": "src/lib.rs", "source": "revised contract"}, "write"),
+                tool("build_and_test", {}, "build"),
+            ]},
+        ]
+        with patch("mcp.client.streamable_http.streamable_http_client", side_effect=TimeoutError):
+            result = build_contract("Add a restricted edit.", self.runtime, self.endpoint)
+
+        messages = self.endpoint.next_message.call_args.args[0]
+        docs = next(message for message in messages if message.get("tool_call_id") == "docs")
+        self.assertIn("read_verified_example", json.loads(docs["content"])["fallback"])
+        self.assertIn("Stellar contract reference", messages[0]["content"])
+        self.assertEqual(b"wasm", result.build.wasm)
 
     def test_truncated_response_retries_then_applies_a_targeted_edit(self):
         before = self.sources["src/lib.rs"].splitlines()[0]

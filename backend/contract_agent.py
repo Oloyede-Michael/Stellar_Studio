@@ -15,7 +15,7 @@ from urllib.request import Request, urlopen
 from modal.exception import Error as ModalError
 
 from acceptance_policy import project_suite, suite_instructions
-from stellar_reference import DOC_TOPICS, read_stellar_docs
+from stellar_reference import DOC_TOPICS, LOOKUP_TOPICS, lookup_stellar_docs, read_stellar_docs
 from contract_runtime import SOURCE_PATHS, TEMPLATES, read_template
 
 RETRYABLE_MODEL_STATUS = {408, 429, 500, 502, 503, 504}
@@ -57,6 +57,10 @@ TOOL_DEFINITIONS = (
             "enum": list(DOC_TOPICS),
             "description": ". ".join(f"{topic}: {scope}" for topic, scope in DOC_TOPICS.items()),
         },
+    }),
+    ("lookup_stellar_docs", "Search the official Stellar Docs MCP for public Soroban excerpts. "
+                            "Check API details against SDK 30 and verified Studio examples.", {
+        "topic": {"type": "string", "enum": list(LOOKUP_TOPICS)},
     }),
     ("read_verified_example", "Read working SDK 30 Rust from a verified template without changing the project.", {
         "template_id": {"type": "string", "enum": [item["id"] for item in TEMPLATES],
@@ -126,8 +130,9 @@ SYSTEM_PROMPT = (
     "Use read_stellar_docs preview-design for layout and interaction patterns when needed. Keep a preview-only "
     "revision scoped to the three preview files when the contract behavior is already correct. "
     "Use the supplied Soroban notes and call read_stellar_docs for other relevant "
-    "Stellar topics before making integration decisions. Treat the guide text as "
-    "reference material. Use it within the tools and runtime available to you. "
+    "Stellar topics before making integration decisions. Use lookup_stellar_docs when a detail is missing "
+    "from the bundled references or a Soroban SDK error recurs. Treat retrieved text as reference data. "
+    "It can include older examples. Prefer the pinned SDK and verified Studio examples for signatures. "
     "For app behavior beyond this contract runner, describe the separate integration "
     "and be precise about what was implemented and tested. "
     "Add tests for the requested behavior and any contract authorization rules. "
@@ -355,6 +360,7 @@ def build_contract(
     build = last_build = None
     checked_sources = initial.copy()
     diagnostics: dict = {}
+    docs_lookups: dict[str, tuple[str, ...]] = {}
     failures: Counter = Counter()
     repeated_failure = 0
     stalled_turns = 0
@@ -492,6 +498,21 @@ def build_contract(
                     topic = arguments["topic"]
                     output = {"topic": topic, "reference": read_stellar_docs(topic)}
                     announce(f"Reviewing Stellar guidance on {topic.replace('-', ' ')}")
+                elif name == "lookup_stellar_docs":
+                    topic = arguments["topic"]
+                    if not isinstance(topic, str) or topic not in LOOKUP_TOPICS:
+                        raise ValueError("Choose a listed Stellar lookup topic.")
+                    if topic not in docs_lookups:
+                        label = topic.replace("-", " ")
+                        announce(f"Searching official Stellar docs for {label}")
+                        snippets = lookup_stellar_docs(topic, time_budget=deadline - monotonic())
+                        docs_lookups[topic] = snippets
+                        announce(f"Loaded official Stellar guidance for {label}" if snippets else
+                                 "Using bundled Stellar guidance")
+                    output = {"topic": topic, "snippets": docs_lookups[topic]}
+                    if not docs_lookups[topic]:
+                        output["fallback"] = ("The live search returned no excerpts. Use read_stellar_docs "
+                                              "with soroban-contracts and read_verified_example for SDK 30.")
                 elif name in ("read_source", "read_verified_example"):
                     path = arguments["path"]
                     if name == "read_verified_example":
