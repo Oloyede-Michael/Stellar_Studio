@@ -38,7 +38,7 @@ def with_workspace_sources(base):
     )
 
 
-@app.function(image=with_workspace_sources(acceptance_image), timeout=1800,
+@app.function(image=with_workspace_sources(acceptance_image.pip_install("mcp==1.30.0")), timeout=1800,
               max_containers=2, secrets=model_secrets)
 def build_workspace(owner, project_id, sources, prompt, acceptance_profile=None):
     # Model inference runs outside the sandbox and can outlast an idle timeout.
