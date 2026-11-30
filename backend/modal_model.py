@@ -63,7 +63,7 @@ class Inference:
             "--safetensors-load-strategy", "prefetch", "--kv-cache-memory-bytes", str(KV_CACHE_BYTES),
             "--max-num-seqs", "4", "--language-model-only", "--enable-prefix-caching",
             "--enable-auto-tool-choice", "--tool-call-parser", "qwen3_coder",
-            "--reasoning-parser", "qwen3", "--enforce-eager",
+            "--reasoning-parser", "qwen3",
         ], env={**os.environ, "HF_HUB_OFFLINE": "1"})
 
     @modal.exit()
