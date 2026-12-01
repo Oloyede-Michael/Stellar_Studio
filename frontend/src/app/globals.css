@@ -79,10 +79,6 @@
   .studio-grid {
     grid-template-columns: 1fr;
   }
-  .studio-sidebar {
-    border-right: 0;
-    border-bottom: 1px solid #292431;
-  }
   .studio-editor,
   .studio-logs {
     min-height: 340px;
