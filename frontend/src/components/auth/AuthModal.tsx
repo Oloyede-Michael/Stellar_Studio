@@ -167,7 +167,7 @@ export function AuthModal({
         )}
 
         <div className="grid gap-3">
-          <button
+          {/* <button
             type="button"
             disabled={loading}
             onClick={handleGithubSignIn}
@@ -175,15 +175,15 @@ export function AuthModal({
           >
             <GithubIcon className="h-4 w-4" />
             Continue with GitHub
-          </button>
+          </button> */}
 
-          <div className="relative flex items-center my-2">
+          {/* <div className="relative flex items-center my-2">
             <div className="grow border-t border-[#352844]" />
             <span className="px-3 text-[11px] uppercase tracking-wider text-[#988aab]">
               or with email
             </span>
             <div className="grow border-t border-[#352844]" />
-          </div>
+          </div> */}
 
           <form onSubmit={handleEmailAuth} className="grid gap-3">
             {isSignUp && (
