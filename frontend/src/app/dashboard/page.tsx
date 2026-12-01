@@ -16,6 +16,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { StudioHeader } from "@/components/StudioHeader";
+import { BrandLogo } from "@/components/brand-logo";
 import { StudioHomeLink, StudioToolsMenu } from "@/components/StudioToolsMenu";
 import { ContractDeployment } from "@/components/ContractDeployment";
 import { DashboardHome } from "@/components/dashboard/DashboardHome";
@@ -315,9 +316,10 @@ export default function Dashboard() {
           }`}
         >
           <div className="hidden max-[720px]:flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#b990ed]/15">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#c9a8f3]">
-              Menu
-            </span>
+            {/* <span className="text-xs font-semibold uppercase tracking-wider text-[#c9a8f3]">
+              Menuss
+            </span> */}
+            <BrandLogo />
             <Button
               type="button"
               size="sm"
@@ -405,26 +407,27 @@ export default function Dashboard() {
           >
             Stellar documentation <ArrowUpRight size={13} />
           </a>
-
-          <AuthControl />
-          <Button
-            type="button"
-            variant="primary"
-            disabled={wallet.isConnecting}
-            aria-expanded={wallet.walletAddress ? open : undefined}
-            aria-haspopup={wallet.walletAddress ? undefined : "dialog"}
-            onClick={() => {
-              if (wallet.walletAddress) setOpen(!open);
-              else void wallet.connect();
-            }}
-          >
-            <Wallet size={15} />
-            {wallet.isConnecting
-              ? "Connecting…"
-              : wallet.walletAddress
-                ? `${wallet.walletAddress.slice(0, 5)}…${wallet.walletAddress.slice(-4)}`
-                : "Connect wallet"}
-          </Button>
+          <div className="flex-wrap items-center gap-2 flex min-[721px]:hidden mt-2">
+            <AuthControl />
+            <Button
+              type="button"
+              variant="primary"
+              disabled={wallet.isConnecting}
+              aria-expanded={wallet.walletAddress ? open : undefined}
+              aria-haspopup={wallet.walletAddress ? undefined : "dialog"}
+              onClick={() => {
+                if (wallet.walletAddress) setOpen(!open);
+                else void wallet.connect();
+              }}
+            >
+              <Wallet size={15} />
+              {wallet.isConnecting
+                ? "Connecting…"
+                : wallet.walletAddress
+                  ? `${wallet.walletAddress.slice(0, 5)}…${wallet.walletAddress.slice(-4)}`
+                  : "Connect wallet"}
+            </Button>
+          </div>
         </aside>
 
         {/* studio-main */}
