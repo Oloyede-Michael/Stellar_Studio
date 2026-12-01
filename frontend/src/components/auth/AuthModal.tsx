@@ -115,7 +115,9 @@ export function AuthModal({
     setLoading(true);
     try {
       const { error } = await authClient.signIn.anonymous();
-      if (error) throw new Error(error.message || "Failed to start guest session");
+      if (error && error.status !== 503) {
+        throw new Error(error.message || "Failed to start guest session");
+      }
       onClose();
     } catch (err: unknown) {
       setError(err instanceof Error ? err.message : "Guest session failed");
