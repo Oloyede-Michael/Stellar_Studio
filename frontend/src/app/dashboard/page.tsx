@@ -11,6 +11,7 @@ import {
   Play,
   Plus,
   Sparkles,
+  X,
 } from "lucide-react";
 import { StudioHeader } from "@/components/StudioHeader";
 import { StudioHomeLink, StudioToolsMenu } from "@/components/StudioToolsMenu";
@@ -55,6 +56,7 @@ export default function Dashboard() {
   const [tab, setTab] = useState<Tab>("preview");
   const [error, setError] = useState("");
   const [showDeploy, setShowDeploy] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const building = project?.status === "running";
   const ready = project?.status === "passed";
   const activity = project?.activity ?? [];
@@ -151,6 +153,15 @@ export default function Dashboard() {
     }
   }
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
+
   function openProject(next: Project, initialPrompt = "") {
     receive(next);
     setFile("src/lib.rs");
@@ -158,11 +169,13 @@ export default function Dashboard() {
     setPrompt(initialPrompt);
     setShowDeploy(false);
     setHome(false);
+    setMobileMenuOpen(false);
   }
 
   function select(id: string) {
     if (id === project?.id) {
       setHome(false);
+      setMobileMenuOpen(false);
       return;
     }
     if (
@@ -176,6 +189,7 @@ export default function Dashboard() {
   }
 
   function startProject(initialPrompt: string) {
+    setMobileMenuOpen(true);
     if (newProjectPrompt === initialPrompt) {
       projectNameInput.current?.focus();
       return;
@@ -231,14 +245,50 @@ export default function Dashboard() {
 
   return (
     /* studio-shell */
-    <div className="studio-shell min-h-screen text-[#f1edf7]">
-      <StudioHeader />
+    <div className="studio-shell flex flex-col h-full overflow-hidden text-[#f1edf7]">
+      <StudioHeader
+        menuOpen={mobileMenuOpen}
+        onMenuToggle={() => setMobileMenuOpen((open) => !open)}
+      />
 
       {/* studio-grid */}
-      <div className="studio-grid grid grid-cols-[224px_minmax(0,1fr)] min-h-[calc(100vh-66px)]">
+      <div className="studio-grid grid grid-cols-[224px_minmax(0,1fr)] flex-1 min-h-0 overflow-hidden">
+        {mobileMenuOpen && (
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 z-30 bg-black/65 backdrop-blur-xs min-[721px]:hidden"
+          />
+        )}
         {/* studio-sidebar */}
-        <aside className="studio-sidebar studio-glass min-w-0 p-[19px_14px] border-r border-[#b990ed]/20 max-[720px]:max-h-[24vh] max-[720px]:overflow-y-auto max-[720px]:[scrollbar-width:thin]">
-          <StudioHomeLink current={home} open={() => setHome(true)} />
+        <aside
+          className={`studio-sidebar studio-glass min-w-0 p-[19px_14px] border-r border-[#b990ed]/20 h-full overflow-y-auto scrollbar-thin shrink-0 max-[720px]:fixed max-[720px]:inset-y-0 max-[720px]:left-0 max-[720px]:z-40 max-[720px]:w-[min(280px,82vw)] max-[720px]:bg-[#110c19]/95 max-[720px]:shadow-[12px_0_36px_rgba(0,0,0,0.65)] max-[720px]:transition-transform max-[720px]:duration-200 max-[720px]:ease-out ${
+            mobileMenuOpen
+              ? "max-[720px]:translate-x-0"
+              : "max-[720px]:-translate-x-full max-[720px]:pointer-events-none"
+          }`}
+        >
+          <div className="hidden max-[720px]:flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#b990ed]/15">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#c9a8f3]">
+              Menu
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              aria-label="Close navigation menu"
+              onClick={() => setMobileMenuOpen(false)}
+              className="size-7.5 p-0"
+            >
+              <X size={15} />
+            </Button>
+          </div>
+          <StudioHomeLink
+            current={home}
+            open={() => {
+              setHome(true);
+              setMobileMenuOpen(false);
+            }}
+          />
           <div className="flex items-center justify-between gap-3">
             {/* studio-sidebar h2 */}
             <h2 className="text-[13px] font-[650]">Projects</h2>
@@ -305,7 +355,7 @@ export default function Dashboard() {
         </aside>
 
         {/* studio-main */}
-        <main className="min-w-0 w-full max-w-375 p-[clamp(16px,3vw,34px)]">
+        <main className="studio-main min-w-0 flex-1 p-[clamp(16px,3vw,34px)] h-full overflow-y-auto scrollbar-thin">
           {error && (
             /* studio-alert */
             <div

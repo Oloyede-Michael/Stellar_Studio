@@ -2,25 +2,47 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { Wallet } from "lucide-react";
+import { Menu, Wallet, X } from "lucide-react";
 import { BrandLogo } from "@/components/brand-logo";
 import { useWallet } from "@/context/WalletContext";
 import { Button } from "@/components/ui/button";
+import { AuthControl } from "@/components/auth/AuthControl";
 
-export function StudioHeader() {
+export function StudioHeader({
+  menuOpen,
+  onMenuToggle,
+}: {
+  menuOpen?: boolean;
+  onMenuToggle?: () => void;
+}) {
   const wallet = useWallet();
   const [open, setOpen] = useState(false);
 
   return (
     <header className="backdrop-blur-3xl studio-topbar studio-glass relative z-20 shrink-0 min-h-16.5 px-[clamp(16px,3vw,34px)] py-3 flex items-center justify-between gap-3 border-b border-[#b990ed]/20">
-      <Link href="/" aria-label="Stellar Studio home">
-        <BrandLogo />
-      </Link>
+      <div className="flex items-center gap-2.5 min-w-0">
+        {onMenuToggle && (
+          <Button
+            type="button"
+            size="sm"
+            aria-label={menuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={menuOpen}
+            onClick={onMenuToggle}
+            className="hidden max-[720px]:inline-flex shrink-0 size-8.5 p-0"
+          >
+            {menuOpen ? <X size={17} /> : <Menu size={17} />}
+          </Button>
+        )}
+        <Link href="/" aria-label="Stellar Studio home" className="min-w-0">
+          <BrandLogo />
+        </Link>
+      </div>
       <div className="relative flex flex-wrap items-center gap-2">
         <span className="studio-network inline-flex items-center gap-1.75 border border-[#392e4d] rounded-[7px] text-[#d7c3ff] px-2.25 py-1.75 text-[12px] whitespace-nowrap">
           <span className="w-1.5 h-1.5 bg-[#c69cff] rounded-full" />
           Stellar Testnet
         </span>
+        <AuthControl />
         <Button
           type="button"
           variant="primary"

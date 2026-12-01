@@ -1,8 +1,8 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, X } from "lucide-react";
 import { StudioHeader } from "@/components/StudioHeader";
 import {
   groups,
@@ -118,6 +118,9 @@ function ToolView({
 
 export default function ToolsPage() {
   const [id, setId] = useState<ToolId>("overview");
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+
   useEffect(() => {
     const restore = () => setId(readTool());
     restore();
@@ -129,24 +132,65 @@ export default function ToolsPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === "Escape") setMobileMenuOpen(false);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [mobileMenuOpen]);
+
   function choose(next: ToolId) {
     setId(next);
+    setMobileMenuOpen(false);
+    mainRef.current?.scrollTo({ top: 0 });
     window.scrollTo({ top: 0 });
   }
 
   return (
     /* studio-shell */
-    <div className="studio-shell min-h-screen text-[#f1edf7]">
-      <StudioHeader />
+    <div className="studio-shell flex flex-col h-full overflow-hidden text-[#f1edf7]">
+      <StudioHeader
+        menuOpen={mobileMenuOpen}
+        onMenuToggle={() => setMobileMenuOpen((open) => !open)}
+      />
       {/* studio-grid */}
-      <div className="studio-grid grid grid-cols-[224px_minmax(0,1fr)] min-h-[calc(100vh-66px)]">
+      <div className="studio-grid grid grid-cols-[224px_minmax(0,1fr)] flex-1 min-h-0 overflow-hidden">
+        {mobileMenuOpen && (
+          <div
+            aria-hidden="true"
+            onClick={() => setMobileMenuOpen(false)}
+            className="fixed inset-0 z-30 bg-black/65 backdrop-blur-xs min-[721px]:hidden"
+          />
+        )}
         {/* studio-sidebar */}
-        <aside className="studio-sidebar studio-glass min-w-0 p-[19px_14px] border-r border-[#b990ed]/20 max-[720px]:max-h-[24vh] max-[720px]:overflow-y-auto max-[720px]:[scrollbar-width:thin]">
+        <aside
+          className={`studio-sidebar studio-glass min-w-0 p-[19px_14px] border-r border-[#b990ed]/20 h-full overflow-y-auto scrollbar-thin shrink-0 max-[720px]:fixed max-[720px]:inset-y-0 max-[720px]:left-0 max-[720px]:z-40 max-[720px]:w-[min(280px,82vw)] max-[720px]:bg-[#110c19]/95 max-[720px]:shadow-[12px_0_36px_rgba(0,0,0,0.65)] max-[720px]:transition-transform max-[720px]:duration-200 max-[720px]:ease-out ${
+            mobileMenuOpen
+              ? "max-[720px]:translate-x-0"
+              : "max-[720px]:-translate-x-full max-[720px]:pointer-events-none"
+          }`}
+        >
+          <div className="hidden max-[720px]:flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#b990ed]/15">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#c9a8f3]">
+              Menu
+            </span>
+            <Button
+              type="button"
+              size="sm"
+              aria-label="Close navigation menu"
+              onClick={() => setMobileMenuOpen(false)}
+              className="size-7.5 p-0"
+            >
+              <X size={15} />
+            </Button>
+          </div>
           <StudioHomeLink />
           <StudioToolsMenu current={id} choose={choose} />
         </aside>
         {/* studio-main */}
-        <main className="min-w-0 w-full max-w-375 p-[clamp(16px,3vw,34px)]">
+        <main ref={mainRef} className="studio-main min-w-0 flex-1 p-[clamp(16px,3vw,34px)] h-full overflow-y-auto scrollbar-thin">
           {/* studio-heading */}
           <div className="flex justify-between items-center gap-3 mb-4.75">
             <div className="min-w-0">
