@@ -2,6 +2,7 @@
 
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
+  ArrowRight,
   ArrowUpRight,
   Box,
   Code2,
@@ -61,6 +62,9 @@ export default function Dashboard() {
   const ready = project?.status === "passed";
   const activity = project?.activity ?? [];
   const currentStep = activity.at(-1) ?? "Preparing your workspace";
+  const hasConversation = Boolean(project?.latest_request || building || activity.length || project?.summary || project?.log);
+  const starting = project?.status === "draft" && !hasConversation;
+  const canGenerate = agentEnabled && !working && !building && Boolean(prompt.trim());
   const changed =
     project !== null &&
     Object.keys(source).some((path) => source[path] !== project.source[path]);
@@ -243,6 +247,17 @@ export default function Dashboard() {
     });
   }
 
+  const buildButton = (
+    <Button
+      type="button"
+      className={starting ? "justify-self-end border-transparent bg-transparent text-[#c6b4dc] hover:text-[#f1edf7]" : undefined}
+      disabled={working}
+      onClick={() => update("build")}
+    >
+      <Play size={14} aria-hidden="true" /> Build &amp; test
+    </Button>
+  );
+
   return (
     /* studio-shell */
     <div className="studio-shell flex flex-col h-full overflow-hidden text-[#f1edf7]">
@@ -374,26 +389,39 @@ export default function Dashboard() {
               allowTools={allowTools}
             />
           ) : (
-            <div className="mx-auto grid w-full max-w-280 gap-5 py-2.5 sm:gap-6 sm:py-4">
+            <div className={`mx-auto grid w-full ${starting ? "max-w-4xl gap-3 pt-5 sm:pt-12" : "max-w-280 gap-5 py-2.5 sm:gap-6 sm:py-4"}`}>
               {/* studio-heading */}
-              <div className="flex items-start justify-between gap-3">
-                <div>
-                  <h1 ref={projectHeading} tabIndex={-1} className="text-[clamp(23px,3.5vw,37px)] font-[650] tracking-[-0.045em] wrap-anywhere focus-visible:outline-hidden">
-                    {project.name}
+              <div className={`flex items-start justify-between gap-3 ${starting ? "mb-5 sm:mb-7" : ""}`}>
+                <div className="min-w-0">
+                  {starting && <p className="mb-2.5 text-sm font-medium wrap-anywhere text-[#cab9df]">{project.name}</p>}
+                  <h1
+                    ref={projectHeading}
+                    tabIndex={-1}
+                    className={`font-[650] tracking-[-0.045em] wrap-anywhere focus-visible:outline-hidden ${starting ? "text-[clamp(32px,4.5vw,50px)] leading-[1.1]" : "text-[clamp(23px,3.5vw,37px)]"}`}
+                  >
+                    {starting ? "Build something on Stellar" : project.name}
                   </h1>
+                  {starting && (
+                    <p className="mt-3 text-sm leading-relaxed text-[#d2c5df] sm:text-base">
+                      Tell Studio what your app should do and who will use it.
+                    </p>
+                  )}
                 </div>
                 {/* studio-status — data-state variants handled by globals.css */}
-                <span
+                {!starting && <span
                   className="studio-status inline-flex items-center gap-1.75 border border-[#392e4d] rounded-[7px] text-[#d7c3ff] px-2.25 py-1.75 text-[12px] whitespace-nowrap"
                   data-state={project.status}
                   role="status"
                 >
                   {labels[project.status]}
-                </span>
+                </span>}
               </div>
 
-              <section aria-label="Build conversation" className="studio-glass min-w-0 rounded-2xl border border-[#b990ed]/25">
-                {(project.latest_request || building || activity.length > 0 || project.summary || project.log) && (
+              <section
+                aria-label={starting ? "New project prompt" : "Build conversation"}
+                className={`studio-glass min-w-0 border border-[#b990ed]/25 ${starting ? "rounded-[22px] focus-within:border-[#b990ed]/60" : "rounded-2xl"}`}
+              >
+                {hasConversation && (
                   <div className="grid gap-5 border-b border-[#b990ed]/15 px-4 py-5 sm:px-6 sm:py-6">
                     {project.latest_request && (
                       <div aria-label="Your request" className="ml-auto max-w-[min(90%,42rem)] rounded-2xl rounded-tr-md border border-[#b990ed]/20 bg-[#38254f]/55 px-4 py-3 text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere">
@@ -431,23 +459,25 @@ export default function Dashboard() {
                   </div>
                 )}
                 <form
-                  className="grid gap-2.5 p-3.5 sm:p-4.5"
+                  className={starting ? "grid gap-1.5 p-3.5 sm:p-5" : "grid gap-2.5 p-3.5 sm:p-4.5"}
                   onSubmit={(event) => {
                     event.preventDefault();
-                    update("agent");
+                    if (canGenerate) update("agent");
                   }}
                 >
                   <label
-                    className="flex items-center gap-2 px-1.5 text-sm font-semibold"
+                    className={starting ? "sr-only" : "flex items-center gap-2 px-1.5 text-sm font-semibold"}
                     htmlFor="studio-prompt"
                   >
-                    <Sparkles size={16} className="text-[#c9a8f3]" /> Build with AI
+                    {starting ? "What are you building?" : <><Sparkles size={16} className="text-[#c9a8f3]" aria-hidden="true" /> Build with AI</>}
                   </label>
                   <Textarea
-                    className="min-h-22 w-full resize-y bg-transparent px-2.5 py-2.5 text-sm leading-relaxed sm:min-h-25"
+                    className={starting
+                      ? "field-sizing-content min-h-17 max-h-64 w-full resize-none rounded-none border-0 bg-transparent! p-0.5 text-base leading-relaxed placeholder:text-[#b9a7cf] focus:outline-none sm:min-h-20"
+                      : "min-h-22 w-full resize-y bg-transparent px-2.5 py-2.5 text-sm leading-relaxed sm:min-h-25"}
                     id="studio-prompt"
-                    rows={3}
-                    placeholder="Describe what you want to build…"
+                    rows={starting ? 2 : 3}
+                    placeholder={starting ? "What are you building?" : "Describe what you want to build…"}
                     maxLength={8000}
                     value={prompt}
                     disabled={working || building}
@@ -459,22 +489,19 @@ export default function Dashboard() {
                         Set up a model endpoint to build with AI.
                       </p>
                     )}
-                    {!ready && !building && (
-                      <Button type="button" disabled={working} onClick={() => update("build")}>
-                        <Play size={14} aria-hidden="true" /> Build &amp; test
-                      </Button>
-                    )}
+                    {!starting && !ready && !building && buildButton}
                     <Button
                       type="submit"
                       variant="primary"
                       className="min-h-9 px-4"
-                      disabled={working || building || !agentEnabled || !prompt.trim()}
+                      disabled={!canGenerate}
                     >
-                      <Sparkles size={14} aria-hidden="true" /> Generate and test
+                      {starting ? <>Start building <ArrowRight size={15} aria-hidden="true" /></> : <><Sparkles size={14} aria-hidden="true" /> Generate and test</>}
                     </Button>
                   </div>
                 </form>
               </section>
+              {starting && buildButton}
 
               {/* studio-output */}
               {ready && <section aria-label="Verified project output" className="studio-glass min-w-0 border border-[#b990ed]/20 rounded-xl">
