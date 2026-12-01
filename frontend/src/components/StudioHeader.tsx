@@ -47,6 +47,7 @@ export function StudioHeader({
           type="button"
           variant="primary"
           disabled={wallet.isConnecting}
+          className="max-[720px]:hidden"
           aria-expanded={wallet.walletAddress ? open : undefined}
           aria-haspopup={wallet.walletAddress ? undefined : "dialog"}
           onClick={() => {
