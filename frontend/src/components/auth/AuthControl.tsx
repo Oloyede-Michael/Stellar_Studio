@@ -22,7 +22,7 @@ export function AuthControl() {
 
   return (
     <>
-      <div className="relative">
+      <div className="relative ">
         {user && !isAnonymous ? (
           <>
             <button
