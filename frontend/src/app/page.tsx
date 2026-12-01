@@ -15,11 +15,13 @@ import {
   Code2,
   Fingerprint,
   Layers3,
+  Menu,
   PlayCircle,
   Rocket,
   ShieldCheck,
   Sparkles,
   Wallet,
+  X,
 } from "lucide-react";
 import { useWallet } from "@/context/WalletContext";
 
@@ -206,6 +208,8 @@ export default function EntryPage() {
   const { walletAddress } = useWallet();
   const router = useRouter();
   const [openMenu, setOpenMenu] = useState<string | null>(null);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [mobileSection, setMobileSection] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
@@ -218,7 +222,10 @@ export default function EntryPage() {
       }
     };
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setOpenMenu(null);
+      if (event.key === "Escape") {
+        setOpenMenu(null);
+        setMobileMenuOpen(false);
+      }
     };
 
     document.addEventListener("pointerdown", handlePointerDown);
@@ -229,7 +236,10 @@ export default function EntryPage() {
     };
   }, []);
 
-  const openWorkspace = () => router.push("/dashboard");
+  const openWorkspace = () => {
+    setMobileMenuOpen(false);
+    router.push("/dashboard");
+  };
 
   const truncated = walletAddress
     ? `${walletAddress.substring(0, 4)}...${walletAddress.substring(walletAddress.length - 4)}`
@@ -242,8 +252,8 @@ export default function EntryPage() {
         className="pointer-events-none absolute inset-0 grid-pattern opacity-60"
       />
 
-      <header className="relative z-20 mx-auto flex h-18 w-full max-w-6xl items-center justify-between px-4 sm:px-6">
-        <div className="flex items-center gap-3 sm:gap-4">
+      <header className="relative z-40 mx-auto flex h-18 w-full max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <div className="flex shrink-0 items-center gap-3 sm:gap-4">
           <BrandLogo size={18} />
           <div className="hidden items-center gap-2 rounded-full border border-white/10 bg-white/3 px-2.5 py-0.5 text-xs text-neutral-300 sm:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]" />
@@ -315,11 +325,11 @@ export default function EntryPage() {
           })}
         </nav>
 
-        <div className="flex items-center gap-3">
+        <div className="flex shrink-0 items-center gap-2 sm:gap-3">
           {truncated ? (
             <Link
               href="/dashboard"
-              className="hidden items-center gap-2 px-2 py-1.5 text-xs font-mono text-neutral-300 transition-colors hover:text-white sm:flex"
+              className="hidden items-center gap-2 px-2 py-1.5 text-xs font-mono text-neutral-300 transition-colors hover:text-white md:flex"
             >
               <span className="text-[#888888]">Connected:</span>
               <span>{truncated}</span>
@@ -328,29 +338,129 @@ export default function EntryPage() {
           ) : (
             <button
               onClick={openWorkspace}
-              className="flex cursor-pointer items-center gap-1.5 px-1.5 py-1.5 text-xs font-medium text-neutral-300 transition-colors hover:text-white sm:px-2.5 sm:text-[13px]"
+              className="hidden cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-[13px] font-medium text-neutral-300 transition-colors hover:text-white md:flex"
             >
               <Fingerprint className="h-3.5 w-3.5 text-neutral-500" />
               <span>Open Studio</span>
             </button>
           )}
-          {truncated && (
-            <Link
-              href="/dashboard"
-              className="flex items-center gap-1.5 px-1.5 py-1.5 text-xs font-medium text-neutral-300 transition-colors hover:text-white sm:hidden"
-            >
-              <Wallet className="h-3.5 w-3.5" />
-              <span>Wallet</span>
-            </Link>
-          )}
           <button
             onClick={openWorkspace}
-            className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3.5 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:bg-white/[0.14] sm:h-10 sm:px-4 sm:text-[13px]"
+            className="inline-flex h-9 shrink-0 cursor-pointer items-center justify-center gap-1.5 whitespace-nowrap rounded-full border border-white/12 bg-white/8 px-3.5 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:bg-white/[0.14] sm:h-10 sm:px-4 sm:text-[13px]"
           >
             Get started
             <ArrowRight className="h-3 w-3 opacity-70" />
           </button>
+          <button
+            type="button"
+            aria-label={mobileMenuOpen ? "Close navigation menu" : "Open navigation menu"}
+            aria-expanded={mobileMenuOpen}
+            aria-controls="mobile-landing-menu"
+            onClick={() => setMobileMenuOpen((prev) => !prev)}
+            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/6 text-neutral-200 transition-colors hover:bg-white/12 md:hidden"
+          >
+            {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
+          </button>
         </div>
+
+        {mobileMenuOpen && (
+          <>
+            <div
+              aria-hidden="true"
+              onClick={() => setMobileMenuOpen(false)}
+              className="fixed inset-0 z-30 bg-black/60 backdrop-blur-[2px] md:hidden"
+            />
+            <div
+              id="mobile-landing-menu"
+              role="dialog"
+              aria-label="Mobile navigation"
+              className="mobile-nav-zoom absolute left-4 right-4 top-full z-40 mt-2 max-h-[calc(100vh-5.5rem)] overflow-y-auto rounded-2xl border border-white/10 bg-[#0b0b0d]/95 p-3 shadow-[0_24px_80px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:left-auto sm:right-6 sm:w-[360px] md:hidden"
+            >
+              <div className="space-y-1">
+                {navigationMenus.map(({ label, items }) => {
+                  const isExpanded = mobileSection === label;
+                  return (
+                    <div
+                      key={label}
+                      className="rounded-xl border border-transparent transition-colors data-[open=true]:border-white/8 data-[open=true]:bg-white/[0.03]"
+                      data-open={isExpanded}
+                    >
+                      <button
+                        type="button"
+                        aria-expanded={isExpanded}
+                        onClick={() =>
+                          setMobileSection((prev) => (prev === label ? null : label))
+                        }
+                        className="flex w-full cursor-pointer items-center justify-between rounded-xl px-3 py-2.5 text-left text-[13px] font-medium text-neutral-200 transition-colors hover:bg-white/4 hover:text-white"
+                      >
+                        <span>{label}</span>
+                        <ChevronDown
+                          aria-hidden="true"
+                          className={`h-4 w-4 text-neutral-400 transition-transform duration-200 ${
+                            isExpanded ? "rotate-180 text-white" : ""
+                          }`}
+                        />
+                      </button>
+                      {isExpanded && (
+                        <div className="space-y-1 px-2 pb-2.5">
+                          {items.map((item) => (
+                            <div
+                              key={item.title}
+                              className="rounded-lg px-2.5 py-2 transition-colors hover:bg-white/4"
+                            >
+                              <p className="text-[13px] font-medium text-neutral-200">
+                                {item.title}
+                              </p>
+                              <p className="mt-0.5 text-xs leading-5 text-neutral-500">
+                                {item.description}
+                              </p>
+                            </div>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+
+              <div className="mt-3 space-y-2 border-t border-white/10 pt-3">
+                {truncated ? (
+                  <Link
+                    href="/dashboard"
+                    onClick={() => setMobileMenuOpen(false)}
+                    className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-xs font-mono text-neutral-300 transition-colors hover:bg-white/[0.07] hover:text-white"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Wallet className="h-3.5 w-3.5 text-neutral-400" />
+                      <span>Connected: {truncated}</span>
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5" />
+                  </Link>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={openWorkspace}
+                    className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-[13px] font-medium text-neutral-200 transition-colors hover:bg-white/[0.07] hover:text-white"
+                  >
+                    <span className="flex items-center gap-2">
+                      <Fingerprint className="h-4 w-4 text-neutral-400" />
+                      <span>Open Studio</span>
+                    </span>
+                    <ArrowRight className="h-3.5 w-3.5 text-neutral-400" />
+                  </button>
+                )}
+                <button
+                  type="button"
+                  onClick={openWorkspace}
+                  className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/10 px-4 text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors hover:bg-white/[0.16]"
+                >
+                  <span>Get started</span>
+                  <ArrowRight className="h-3.5 w-3.5 opacity-80" />
+                </button>
+              </div>
+            </div>
+          </>
+        )}
       </header>
 
       <main className="relative z-10">
