@@ -236,6 +236,27 @@ export default function EntryPage() {
     };
   }, []);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const previousBodyOverflow = document.body.style.overflow;
+    const previousHtmlOverflow = document.documentElement.style.overflow;
+    document.body.style.overflow = "hidden";
+    document.documentElement.style.overflow = "hidden";
+
+    const mediaQuery = window.matchMedia("(min-width: 1024px)");
+    const handleViewportChange = (event: MediaQueryListEvent) => {
+      if (event.matches) setMobileMenuOpen(false);
+    };
+    mediaQuery.addEventListener("change", handleViewportChange);
+
+    return () => {
+      document.body.style.overflow = previousBodyOverflow;
+      document.documentElement.style.overflow = previousHtmlOverflow;
+      mediaQuery.removeEventListener("change", handleViewportChange);
+    };
+  }, [mobileMenuOpen]);
+
   const openWorkspace = () => {
     setMobileMenuOpen(false);
     router.push("/dashboard");
@@ -266,7 +287,7 @@ export default function EntryPage() {
         <nav
           ref={navRef}
           aria-label="Main navigation"
-          className="hidden flex-1 items-center justify-center gap-5 md:flex lg:gap-7"
+          className="hidden flex-1 items-center justify-center gap-6 lg:flex xl:gap-7"
         >
           {navigationMenus.map(({ label, items }) => {
             const menuId = `nav-menu-${label.toLowerCase()}`;
@@ -329,7 +350,7 @@ export default function EntryPage() {
           {truncated ? (
             <Link
               href="/dashboard"
-              className="hidden items-center gap-2 px-2 py-1.5 text-xs font-mono text-neutral-300 transition-colors hover:text-white md:flex"
+              className="hidden items-center gap-2 px-2 py-1.5 text-xs font-mono text-neutral-300 transition-colors hover:text-white lg:flex"
             >
               <span className="text-[#888888]">Connected:</span>
               <span>{truncated}</span>
@@ -338,7 +359,7 @@ export default function EntryPage() {
           ) : (
             <button
               onClick={openWorkspace}
-              className="hidden cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-[13px] font-medium text-neutral-300 transition-colors hover:text-white md:flex"
+              className="hidden cursor-pointer items-center gap-1.5 px-2.5 py-1.5 text-[13px] font-medium text-neutral-300 transition-colors hover:text-white lg:flex"
             >
               <Fingerprint className="h-3.5 w-3.5 text-neutral-500" />
               <span>Open Studio</span>
@@ -357,7 +378,7 @@ export default function EntryPage() {
             aria-expanded={mobileMenuOpen}
             aria-controls="mobile-landing-menu"
             onClick={() => setMobileMenuOpen((prev) => !prev)}
-            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/6 text-neutral-200 transition-colors hover:bg-white/12 md:hidden"
+            className="inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full border border-white/12 bg-white/6 text-neutral-200 transition-colors hover:bg-white/12 lg:hidden"
           >
             {mobileMenuOpen ? <X className="h-4 w-4" /> : <Menu className="h-4 w-4" />}
           </button>
@@ -368,13 +389,13 @@ export default function EntryPage() {
             <div
               aria-hidden="true"
               onClick={() => setMobileMenuOpen(false)}
-              className="fixed inset-0 z-30 bg-black/60 backdrop-blur-[2px] md:hidden"
+              className="fixed inset-0 z-30 bg-black/60 backdrop-blur-[2px] lg:hidden"
             />
             <div
               id="mobile-landing-menu"
               role="dialog"
               aria-label="Mobile navigation"
-              className="mobile-nav-zoom absolute left-4 right-4 top-full z-40 mt-2 max-h-[calc(100vh-5.5rem)] overflow-y-auto rounded-2xl border border-white/10 bg-[#0b0b0d]/95 p-3 shadow-[0_24px_80px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:left-auto sm:right-6 sm:w-[360px] md:hidden"
+              className="mobile-nav-zoom absolute left-4 right-4 top-full z-40 mt-2 max-h-[calc(100vh-5.5rem)] overflow-y-auto rounded-2xl border border-white/10 bg-[#0b0b0d]/95 p-3 shadow-[0_24px_80px_rgba(0,0,0,0.75)] backdrop-blur-xl sm:left-auto sm:right-6 sm:w-90 lg:hidden"
             >
               <div className="space-y-1">
                 {navigationMenus.map(({ label, items }) => {
@@ -382,7 +403,7 @@ export default function EntryPage() {
                   return (
                     <div
                       key={label}
-                      className="rounded-xl border border-transparent transition-colors data-[open=true]:border-white/8 data-[open=true]:bg-white/[0.03]"
+                      className="rounded-xl border border-transparent transition-colors data-[open=true]:border-white/8 data-[open=true]:bg-white/3"
                       data-open={isExpanded}
                     >
                       <button
@@ -428,7 +449,7 @@ export default function EntryPage() {
                   <Link
                     href="/dashboard"
                     onClick={() => setMobileMenuOpen(false)}
-                    className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-xs font-mono text-neutral-300 transition-colors hover:bg-white/[0.07] hover:text-white"
+                    className="flex w-full items-center justify-between rounded-xl border border-white/10 bg-white/3 px-3.5 py-2.5 text-xs font-mono text-neutral-300 transition-colors hover:bg-white/[0.07] hover:text-white"
                   >
                     <span className="flex items-center gap-2">
                       <Wallet className="h-3.5 w-3.5 text-neutral-400" />
@@ -440,7 +461,7 @@ export default function EntryPage() {
                   <button
                     type="button"
                     onClick={openWorkspace}
-                    className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-white/[0.03] px-3.5 py-2.5 text-[13px] font-medium text-neutral-200 transition-colors hover:bg-white/[0.07] hover:text-white"
+                    className="flex w-full cursor-pointer items-center justify-between rounded-xl border border-white/10 bg-white/3 px-3.5 py-2.5 text-[13px] font-medium text-neutral-200 transition-colors hover:bg-white/[0.07] hover:text-white"
                   >
                     <span className="flex items-center gap-2">
                       <Fingerprint className="h-4 w-4 text-neutral-400" />
@@ -452,7 +473,7 @@ export default function EntryPage() {
                 <button
                   type="button"
                   onClick={openWorkspace}
-                  className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/10 px-4 text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors hover:bg-white/[0.16]"
+                  className="inline-flex h-10 w-full cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/10 px-4 text-[13px] font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] transition-colors hover:bg-white/16"
                 >
                   <span>Get started</span>
                   <ArrowRight className="h-3.5 w-3.5 opacity-80" />
