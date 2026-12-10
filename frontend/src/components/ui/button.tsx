@@ -8,8 +8,8 @@ export const buttonVariants = cva(
   {
     variants: {
       variant: {
-        default: "border border-[#3b3346] bg-[#191520] hover:border-[#a58acb]",
-        primary: "border border-[#dfccff] bg-[#dfccff] text-[#201334]",
+        default: "border border-[#364343] bg-[#171e1e] hover:border-[#93c2c0]",
+        primary: "border border-[#d3f8f6] bg-[#d3f8f6] text-[#182f2e]",
       },
       size: {
         default: "min-h-8.5 px-2.75 py-1.5",

@@ -40,7 +40,7 @@ export function ToolForm<T extends ElementType = "div">({
   return (
     <Comp
       className={cn(
-        "studio-glass grid gap-3.5 p-4.5 border border-[#b990ed]/20 rounded-xl max-w-218.75",
+        "studio-glass grid gap-3.5 p-4.5 border border-[#9de0dd]/20 rounded-xl max-w-218.75",
         className,
       )}
       {...props}
@@ -54,7 +54,7 @@ export function ToolNote({
 }: ComponentPropsWithoutRef<"p">) {
   return (
     <p
-      className={cn("text-[#bcadc8] text-[13px] leading-[1.55]", className)}
+      className={cn("text-[#b1c4c3] text-[13px] leading-[1.55]", className)}
       {...props}
     />
   );
@@ -91,7 +91,7 @@ export function Alert({
   return (
     <div
       className={cn(
-        "border border-[#633449] bg-[#211323] rounded-lg p-2.5 text-[#ffd1e1] text-[13px]",
+        "border border-[#633449] bg-[#152120] rounded-lg p-2.5 text-[#ffd1e1] text-[13px]",
         className,
       )}
       role="alert"
@@ -131,7 +131,7 @@ export function Field({
     ) => change?.(event.target.value),
   };
   return (
-    <label className="grid content-start gap-1.25 text-[13px] text-[#e5dced]">
+    <label className="grid content-start gap-1.25 text-[13px] text-[#deebea]">
       {label}
       {multiline ? <Textarea {...props} rows={4} /> : <Input {...props} />}
     </label>
@@ -196,7 +196,7 @@ export function Result({
   if (value === undefined) return null;
 
   return (
-    <section className="min-w-0 grid gap-2 border-t border-[#302739] pt-3.5">
+    <section className="min-w-0 grid gap-2 border-t border-[#2a3636] pt-3.5">
       <div className="flex flex-wrap justify-between gap-2 items-center">
         <h2 className="flex items-center gap-2 text-[14px] font-[650]">
           {title}
@@ -206,7 +206,7 @@ export function Result({
           <Action run={copy}>Copy</Action>
         </div>
       </div>
-      <pre className="max-h-121.25 overflow-auto text-[#e2d2f3] border rounded-lg p-3 whitespace-pre-wrap wrap-anywhere font-mono text-[12px] leading-[1.55]">
+      <pre className="max-h-121.25 overflow-auto text-[#d7eeed] border rounded-lg p-3 whitespace-pre-wrap wrap-anywhere font-mono text-[12px] leading-[1.55]">
         {content}
       </pre>
     </section>

@@ -1,25 +1,25 @@
 .studio-glass {
-  background: linear-gradient(145deg, #21172d4d, #0e0a152e);
+  background: linear-gradient(145deg, #1a2a294d, #0c13132e);
   -webkit-backdrop-filter: blur(5px) saturate(145%);
   backdrop-filter: blur(5px) saturate(145%);
   box-shadow: inset 0 1px 0 #fff2;
 }
 
 .studio-glass :where(input:not([type="checkbox"], [type="radio"]), textarea, select, pre) {
-  background-color: #100a1b59;
-  border-color: #b990ed38;
+  background-color: #0c191859;
+  border-color: #9de0dd38;
 }
 
 .studio-glass select option {
-  background-color: #191221;
-  color: #f1edf7;
+  background-color: #141f1e;
+  color: #eef6f5;
 }
 
 /* Dashboard Cosmic Scrollbars */
 .studio-shell *,
 .studio-shell *::-webkit-scrollbar {
   scrollbar-width: thin;
-  scrollbar-color: rgba(185, 144, 237, 0.35) transparent;
+  scrollbar-color: rgba(157,224,221,0.35) transparent;
 }
 
 .studio-shell *::-webkit-scrollbar {
@@ -32,13 +32,13 @@
 }
 
 .studio-shell *::-webkit-scrollbar-thumb {
-  background-color: rgba(185, 144, 237, 0.28);
+  background-color: rgba(157,224,221,0.28);
   border-radius: 9999px;
   border: 1px solid transparent;
 }
 
 .studio-shell *::-webkit-scrollbar-thumb:hover {
-  background-color: rgba(185, 144, 237, 0.55);
+  background-color: rgba(157,224,221,0.55);
 }
 
 .studio-shell *::-webkit-scrollbar-corner {
@@ -51,36 +51,36 @@
   overflow: hidden;
   pointer-events: none;
   background:
-    radial-gradient(ellipse at 0% 14%, #291740 0%, transparent 35%),
-    radial-gradient(ellipse at 82% 20%, #241339 0%, transparent 55%),
-    radial-gradient(ellipse at 30% 82%, #160f23 0%, transparent 50%);
+    radial-gradient(ellipse at 0% 14%, #1d3a39 0%, transparent 35%),
+    radial-gradient(ellipse at 82% 20%, #183433 0%, transparent 55%),
+    radial-gradient(ellipse at 30% 82%, #122020 0%, transparent 50%);
 }
 
 .dashboard-sky-stars {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 4% 5%, #e9d9ff 1px, transparent 2.5px),
-    radial-gradient(circle at 7% 35%, #b9a8ed 1px, transparent 2.5px),
-    radial-gradient(circle at 12% 58%, #e9d9ff 1.5px, transparent 3px),
-    radial-gradient(circle at 16% 76%, #ad8de7 1px, transparent 2.5px),
-    radial-gradient(circle at 79% 4%, #e9d9ff 1px, transparent 2.5px),
-    radial-gradient(circle at 23% 21%, #e9d9ff 1px, transparent 2px),
-    radial-gradient(circle at 35% 73%, #b9a8ed 0.8px, transparent 2px),
-    radial-gradient(circle at 39% 36%, #d9c5ff 1px, transparent 2px),
-    radial-gradient(circle at 45% 87%, #b9a8ed 1px, transparent 2px),
-    radial-gradient(circle at 49% 17%, #ad8de7 1px, transparent 2px),
-    radial-gradient(circle at 52% 57%, #d9c5ff 1px, transparent 2px),
-    radial-gradient(circle at 58% 26%, #e9d9ff 1px, transparent 2.5px),
-    radial-gradient(circle at 61% 79%, #ad8de7 1px, transparent 2px),
-    radial-gradient(circle at 69% 15%, #c0a7f2 1.25px, transparent 2.5px),
-    radial-gradient(circle at 73% 38%, #b9a8ed 1px, transparent 2px),
-    radial-gradient(circle at 76% 68%, #e9d9ff 1px, transparent 2px),
-    radial-gradient(circle at 83% 85%, #b9a8ed 1px, transparent 2px),
-    radial-gradient(circle at 87% 20%, #e9d9ff 1.5px, transparent 3px),
-    radial-gradient(circle at 93% 56%, #ad8de7 1px, transparent 2px),
-    radial-gradient(circle at 96% 33%, #c0a7f2 1px, transparent 2px),
-    radial-gradient(circle at 97% 77%, #e9d9ff 1px, transparent 2px);
+    radial-gradient(circle at 4% 5%, #defaf9 1px, transparent 2.5px),
+    radial-gradient(circle at 7% 35%, #b2e3e1 1px, transparent 2.5px),
+    radial-gradient(circle at 12% 58%, #defaf9 1.5px, transparent 3px),
+    radial-gradient(circle at 16% 76%, #9adad8 1px, transparent 2.5px),
+    radial-gradient(circle at 79% 4%, #defaf9 1px, transparent 2.5px),
+    radial-gradient(circle at 23% 21%, #defaf9 1px, transparent 2px),
+    radial-gradient(circle at 35% 73%, #b2e3e1 0.8px, transparent 2px),
+    radial-gradient(circle at 39% 36%, #cdf7f5 1px, transparent 2px),
+    radial-gradient(circle at 45% 87%, #b2e3e1 1px, transparent 2px),
+    radial-gradient(circle at 49% 17%, #9adad8 1px, transparent 2px),
+    radial-gradient(circle at 52% 57%, #cdf7f5 1px, transparent 2px),
+    radial-gradient(circle at 58% 26%, #defaf9 1px, transparent 2.5px),
+    radial-gradient(circle at 61% 79%, #9adad8 1px, transparent 2px),
+    radial-gradient(circle at 69% 15%, #b2e8e5 1.25px, transparent 2.5px),
+    radial-gradient(circle at 73% 38%, #b2e3e1 1px, transparent 2px),
+    radial-gradient(circle at 76% 68%, #defaf9 1px, transparent 2px),
+    radial-gradient(circle at 83% 85%, #b2e3e1 1px, transparent 2px),
+    radial-gradient(circle at 87% 20%, #defaf9 1.5px, transparent 3px),
+    radial-gradient(circle at 93% 56%, #9adad8 1px, transparent 2px),
+    radial-gradient(circle at 96% 33%, #b2e8e5 1px, transparent 2px),
+    radial-gradient(circle at 97% 77%, #defaf9 1px, transparent 2px);
   opacity: 0.43;
   animation: dashboard-sky-twinkle 8s ease-in-out infinite alternate;
 }
@@ -100,7 +100,7 @@
 .dashboard-sky-orbit::after {
   position: absolute;
   inset: 0;
-  border: 1px solid #b990ed26;
+  border: 1px solid #9de0dd26;
   border-radius: 50%;
   transform: rotate(-23deg) scale(2.1, 0.74);
 }
@@ -115,7 +115,7 @@
   inset: 0;
   border-radius: 50%;
   background: center / contain no-repeat url("/studio-moon.webp");
-  filter: drop-shadow(0 0 26px #a856ec90);
+  filter: hue-rotate(-90deg) drop-shadow(0 0 26px #6bd7d290);
   opacity: 0.62;
   rotate: var(--moon-roll, 0deg);
   transition: rotate 780ms cubic-bezier(0.24, 0.8, 0.25, 1);
@@ -128,7 +128,7 @@
 
 .studio-build-moon {
   background: center / contain no-repeat url("/studio-moon.webp");
-  filter: drop-shadow(0 0 3px #ba88f5b0);
+  filter: hue-rotate(-90deg) drop-shadow(0 0 3px #97e6e2b0);
   animation: studio-build-moon-rock 1.6s ease-in-out infinite alternate;
 }
 

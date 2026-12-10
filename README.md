@@ -1,32 +1,18 @@
-# Stellar Studio
+# Chainwork Studio
 
-Build a Soroban contract, test it in a private Modal Sandbox, and preview its interface in the browser. Each workspace can export its Wasm or use a wallet for optional Testnet deployment.
+Build smart contracts from a plain-English description. Choose a chain, run the build and tests in an isolated Modal workspace, try the interactive browser preview, and decide whether to deploy.
 
-## Repository layout
+| Project | Prepared toolchain | Wallets | Deployment network |
+| --- | --- | --- | --- |
+| Solana | Rust, Agave CLI and the SBF compiler | Phantom, Solflare, Backpack and other compatible Wallet Standard wallets | Solana Devnet |
+| Sui | Sui CLI, Move 2024 and Sui framework | Slush and other compatible Sui wallets | Sui Testnet |
+| Solidity | Foundry, solc, forge-std and OpenZeppelin Contracts | MetaMask, Rabby, Coinbase Wallet and other EIP-6963 wallets | Ethereum Sepolia, Base Sepolia and Arbitrum Sepolia |
 
-- [`frontend/`](frontend/) contains the Next.js dashboard, Stellar tools, and wallet integration.
-- [`backend/`](backend/) contains the workspace API, contract agent, and Modal Sandbox runtime.
-- [`backend/contracts/starter/`](backend/contracts/starter/) contains the Rust starter contract, tests, and browser preview.
-- [`backend/docs/stellar/`](backend/docs/stellar/) contains the Stellar references the agent reads at runtime.
+The agent can edit the contract, its tests, and the preview in each project. The workspace installs toolchains and dependencies in a reusable image. Compilation and tests run offline in a sandbox scoped to the signed-in user or browser session and project. Studio verifies the generated preview in a separate offline browser sandbox. The preview uses simulated data. Deployments use compiled artifacts and require wallet approval.
 
-## Run Studio with a hosted backend
+## Run the frontend
 
-Deploy the workspace API once with Python 3.11+ and an authenticated Modal profile. Use `recreate` for updates so a single API container owns the SQLite database.
-
-```powershell
-cd backend
-python -m pip install -r requirements.txt
-python -m modal deploy --strategy=recreate modal_backend.py
-```
-
-Create a Modal proxy token for the API and use its ID and secret joined with a period. Set these server-side values in `frontend/.env.local` or in your Next.js host's environment. [Modal proxy tokens](https://modal.com/docs/guide/webhook-proxy-auth)
-
-```dotenv
-STELLA_WORKSPACE_API=https://your-workspace--stella-studio-api.modal.run
-STELLA_WORKSPACE_API_TOKEN=wk-your-token-id.ws-your-token-secret
-```
-
-Start the Next.js app from the repository root with Node.js 22.12+.
+Use Node.js 22.12+.
 
 ```powershell
 cd frontend
@@ -34,20 +20,32 @@ npm ci
 npm run dev
 ```
 
-Open [the dashboard](http://localhost:3000/dashboard). Next.js handles the workspace requests and forwards them to Modal. The browser uses the same Studio URL for sessions and artifact downloads. **Generate and test** requires a separate OpenAI-compatible model endpoint. [Agent setup](backend/README.md) · [Stellar references](backend/docs/stellar/README.md)
+Set these server-side variables in frontend/.env.local or in Vercel, then open the dashboard at http://localhost:3000/dashboard.
 
-### Run the Python API locally
+```dotenv
+CHAINWORK_WORKSPACE_API=https://enionagbo--chainwork-studio-api.us-east.modal.run
+CHAINWORK_WORKSPACE_API_TOKEN=wk-your-token-id.ws-your-token-secret
+```
 
-From `backend/`, install the requirements and run `python studio_server.py`. Set `STELLA_WORKSPACE_API=http://127.0.0.1:8090` in the Next.js terminal to use it. The local URL is also the default when the setting is empty.
+Use a Modal proxy token for the enionagbo workspace. The dashboard transports API requests through Next.js and keeps the token on the server. Use NEXT_PUBLIC_CHAINWORK_SOLANA_DEVNET_RPC if you have a browser-accessible Devnet RPC. Its URL is public. [Modal proxy authentication](https://modal.com/docs/guide/webhook-proxy-auth)
 
-## Stellar tools
+## Deploy the workspace API
 
-Open **Stellar tools** in the dashboard sidebar to use Testnet account lookup and funding, the transaction builder and envelope review, XDR conversion and comparison, the RPC and Horizon explorers, contract inspection, and message signing and verification. The transaction builder supports XLM, issued assets, trustlines, and fee bumps. Review the envelope before approving it in your wallet.
+Use Python 3.11+ and an authenticated Modal profile. Set STELLA_MODEL_SECRET to the name of a Modal secret containing the existing OpenAI-compatible model connection. The new API reuses that endpoint and does not create a second GPU service.
 
-The **Saved** menu stores public contract IDs and transaction hashes in the current browser. The keypair tool generates a throwaway test key in memory and clears it when you leave the tool.
+```powershell
+cd backend
+python -m pip install -r requirements.txt
+$env:STELLA_MODEL_SECRET = 'stella-studio-model'
+python -m modal deploy --profile enionagbo --env main --strategy=recreate modal_backend.py
+```
 
-## Workspace and wallet
+The default app uses the chainwork-studio-projects Modal Volume and its own build queue. An in-place upgrade of the previous Stellar API uses CHAINWORK_MODAL_APP=stella-studio-api and keeps its original storage names. Existing projects open with their Stellar tools and wallet flow. New projects use the three choices above.
 
-- Studio assigns a private browser session cookie. The hosted API stores projects on the `stella-studio-projects` Modal Volume. The local API uses `backend/data/studio.sqlite3`. Each store keeps source, build logs, previews, and Wasm independently.
-- Every active project gets a separate network-blocked Modal Sandbox. Its image includes the pinned Rust toolchain, Stellar CLI, Cargo dependencies, Node and esbuild. The agent can edit the two Rust files and three lightweight preview files. The app renders the compiled preview in an isolated frame.
-- **Connect wallet** opens Stellar Wallets Kit with Varial, xBull, Hana, Albedo, and Rabet. Studio requests Testnet signatures and submits to Testnet RPC. For Varial, select Testnet in the extension before signing. Review the simulated Wasm upload and instance creation separately and approve each transaction in your wallet. Testnet XLM is needed for the source account and transaction fees. [Fund a Stellar Testnet account](https://lab.stellar.org/account/fund)
+## Repository layout
+
+- [frontend](frontend/) contains the dashboard, wallet discovery, testnet deployments, and same-origin workspace proxy.
+- [backend/chain_projects](backend/chain_projects/) contains the chain-specific starters and common interactive preview.
+- [backend/chain_runtime.py](backend/chain_runtime.py) provisions the Modal images and verifies build artifacts.
+- [backend/chain_agent.py](backend/chain_agent.py) loads relevant official references and runs the draft, build and repair loop.
+- [Backend configuration](backend/README.md) describes model setup, documentation lookup and legacy Stellar projects.

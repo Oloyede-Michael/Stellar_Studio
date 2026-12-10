@@ -200,11 +200,11 @@ class ModelEndpoint:
 
     def next_message(self, messages: list[dict], tool_choice: str | dict, *,
                      max_tokens: int = MODEL_OUTPUT_TOKENS, think: bool = False,
-                     time_budget: float = MODEL_REQUEST_DEADLINE) -> dict:
+                     time_budget: float = MODEL_REQUEST_DEADLINE, tools=TOOLS) -> dict:
         body = {
             "model": self.model,
             "messages": messages,
-            "tools": TOOLS,
+            "tools": tools,
             "tool_choice": tool_choice,
             "max_tokens": max_tokens,
             "temperature": 0.2,

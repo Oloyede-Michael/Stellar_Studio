@@ -134,7 +134,7 @@ export function AuthModal({
       className="fixed inset-0 z-100 flex items-center justify-center p-4 bg-black/80 backdrop-blur-md animate-in fade-in duration-200"
     >
       <div
-        className="studio-glass relative w-full max-w-md rounded-2xl border border-[#b990ed]/30 p-6 shadow-[0_25px_60px_rgba(0,0,0,0.8)] bg-[#161022] cursor-default"
+        className="studio-glass relative w-full max-w-md rounded-2xl border border-[#9de0dd]/30 p-6 shadow-[0_25px_60px_rgba(0,0,0,0.8)] bg-[#131f1f] cursor-default"
         onClick={(e) => e.stopPropagation()}
       >
         <button
@@ -147,14 +147,14 @@ export function AuthModal({
 
         <div className="mb-6">
           <div className="flex items-center gap-2 mb-1.5">
-            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#b990ed]/30 bg-[#251838] text-[#c69cff]">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-[#9de0dd]/30 bg-[#1c3433] text-[#aaf1ee]">
               <Sparkles size={15} />
             </span>
-            <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#f2eafc]">
-              {isSignUp ? "Create Studio Account" : "Sign in to Stellar Studio"}
+            <h2 className="text-lg font-semibold tracking-[-0.02em] text-[#edf9f9]">
+              {isSignUp ? "Create Studio Account" : "Sign in to Chainwork Studio"}
             </h2>
           </div>
-          <p className="text-xs text-[#c4b6cf] leading-relaxed">
+          <p className="text-xs text-[#bacbcb] leading-relaxed">
             Save your Soroban contracts, test runs, and workspaces across devices.
           </p>
         </div>
@@ -173,18 +173,18 @@ export function AuthModal({
             type="button"
             disabled={loading}
             onClick={handleGithubSignIn}
-            className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#493a5c] bg-[#1e152d]/90 py-2.5 px-4 text-sm font-medium text-[#eee6f7] transition-all hover:border-[#b990ed]/60 hover:bg-[#2b1c42] hover:shadow-[0_0_18px_rgba(185,144,237,0.18)] disabled:opacity-50 cursor-pointer"
+            className="flex w-full items-center justify-center gap-2.5 rounded-xl border border-[#3f5756] bg-[#182a29]/90 py-2.5 px-4 text-sm font-medium text-[#e8f5f4] transition-all hover:border-[#9de0dd]/60 hover:bg-[#213d3c] hover:shadow-[0_0_18px_rgba(157,224,221,0.18)] disabled:opacity-50 cursor-pointer"
           >
             <GithubIcon className="h-4 w-4" />
             Continue with GitHub
           </button> */}
 
           {/* <div className="relative flex items-center my-2">
-            <div className="grow border-t border-[#352844]" />
-            <span className="px-3 text-[11px] uppercase tracking-wider text-[#988aab]">
+            <div className="grow border-t border-[#2c403f]" />
+            <span className="px-3 text-[11px] uppercase tracking-wider text-[#8fa6a5]">
               or with email
             </span>
-            <div className="grow border-t border-[#352844]" />
+            <div className="grow border-t border-[#2c403f]" />
           </div> */}
 
           <form onSubmit={handleEmailAuth} className="grid gap-3">
@@ -192,14 +192,14 @@ export function AuthModal({
               <div className="relative">
                 <User
                   size={15}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9a8aa8]"
+                  className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8ea4a3]"
                 />
                 <Input
                   type="text"
                   placeholder="Full name or alias"
                   value={name}
                   onChange={(e) => setName(e.target.value)}
-                  className="w-full pl-9 h-10 text-sm bg-[#130d1d]/80 border-[#3d2e50] focus:border-[#b990ed]/60"
+                  className="w-full pl-9 h-10 text-sm bg-[#0f1b1a]/80 border-[#334b4a] focus:border-[#9de0dd]/60"
                 />
               </div>
             )}
@@ -207,7 +207,7 @@ export function AuthModal({
             <div className="relative">
               <Mail
                 size={15}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9a8aa8]"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8ea4a3]"
               />
               <Input
                 type="email"
@@ -215,14 +215,14 @@ export function AuthModal({
                 placeholder="name@example.com"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="w-full pl-9 h-10 text-sm bg-[#130d1d]/80 border-[#3d2e50] focus:border-[#b990ed]/60"
+                className="w-full pl-9 h-10 text-sm bg-[#0f1b1a]/80 border-[#334b4a] focus:border-[#9de0dd]/60"
               />
             </div>
 
             <div className="relative">
               <Lock
                 size={15}
-                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#9a8aa8]"
+                className="absolute left-3 top-1/2 -translate-y-1/2 text-[#8ea4a3]"
               />
               <Input
                 type="password"
@@ -230,7 +230,7 @@ export function AuthModal({
                 placeholder="Password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="w-full pl-9 h-10 text-sm bg-[#130d1d]/80 border-[#3d2e50] focus:border-[#b990ed]/60"
+                className="w-full pl-9 h-10 text-sm bg-[#0f1b1a]/80 border-[#334b4a] focus:border-[#9de0dd]/60"
               />
             </div>
 
@@ -245,14 +245,14 @@ export function AuthModal({
             </Button>
           </form>
 
-          <div className="flex items-center justify-between pt-2 text-xs text-[#b8a9c7]">
+          <div className="flex items-center justify-between pt-2 text-xs text-[#adc3c2]">
             <button
               type="button"
               onClick={() => {
                 setIsSignUp(!isSignUp);
                 setError(null);
               }}
-              className="text-[#cbb2f8] hover:underline cursor-pointer"
+              className="text-[#bceeec] hover:underline cursor-pointer"
             >
               {isSignUp
                 ? "Already have an account? Sign in"
@@ -263,7 +263,7 @@ export function AuthModal({
               type="button"
               disabled={loading}
               onClick={handleAnonymousSignIn}
-              className="text-[#9e8fae] hover:text-[#e4d6f7] hover:underline cursor-pointer"
+              className="text-[#93aaa9] hover:text-[#dbf2f1] hover:underline cursor-pointer"
             >
               Continue as guest
             </button>

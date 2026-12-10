@@ -2,7 +2,7 @@ import type { NextRequest } from "next/server";
 import { getAuth } from "@/lib/auth";
 
 const MAX_BODY_BYTES = 2_000_000;
-const WORKSPACE_PATH = /^(?:health|projects(?:\/[0-9a-f]{32}(?:\/(?:build|wasm))?)?)$/;
+const WORKSPACE_PATH = /^(?:health|projects(?:\/[0-9a-f]{32}(?:\/(?:build|wasm|artifact))?)?)$/;
 const WORKSPACE_COOKIE = "stella_workspace";
 
 function apiError(error: string, status: number) {
@@ -40,14 +40,14 @@ async function proxy(request: NextRequest, context: RouteContext<"/studio-api/[.
   }
 
   try {
-    const origin = new URL(process.env.STELLA_WORKSPACE_API?.trim() || "http://127.0.0.1:8090");
+    const origin = new URL(process.env.CHAINWORK_WORKSPACE_API?.trim() || process.env.STELLA_WORKSPACE_API?.trim() || "http://127.0.0.1:8090");
     const local = ["127.0.0.1", "localhost", "[::1]"].includes(origin.hostname);
     if ((origin.protocol !== "https:" && !(local && origin.protocol === "http:"))
         || origin.username || origin.password || origin.pathname !== "/" || origin.search || origin.hash) {
-      return apiError("Set STELLA_WORKSPACE_API to the workspace API origin.", 503);
+      return apiError("Set CHAINWORK_WORKSPACE_API to the workspace API origin.", 503);
     }
     if (!local) {
-      const token = process.env.STELLA_WORKSPACE_API_TOKEN?.trim();
+      const token = process.env.CHAINWORK_WORKSPACE_API_TOKEN?.trim() || process.env.STELLA_WORKSPACE_API_TOKEN?.trim();
       if (token) headers.set("Authorization", `Bearer ${token}`);
     }
     const upstream = await fetch(new URL(path, origin), {
@@ -68,7 +68,7 @@ async function proxy(request: NextRequest, context: RouteContext<"/studio-api/[.
     }
     return new Response(upstream.body, { status: upstream.status, headers: responseHeaders });
   } catch {
-    return apiError("The workspace API is unavailable. Check STELLA_WORKSPACE_API and try again.", 502);
+    return apiError("The workspace API is unavailable. Check CHAINWORK_WORKSPACE_API and try again.", 502);
   }
 }
 

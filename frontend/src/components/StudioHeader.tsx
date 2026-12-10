@@ -7,19 +7,23 @@ import { BrandLogo } from "@/components/brand-logo";
 import { useWallet } from "@/context/WalletContext";
 import { Button } from "@/components/ui/button";
 import { AuthControl } from "@/components/auth/AuthControl";
+import { ChainWallet } from "@/components/ChainWallet";
+import { chains, type ProjectChain } from "@/services/chains";
 
 export function StudioHeader({
   menuOpen,
   onMenuToggle,
+  chain = "stellar",
 }: {
   menuOpen?: boolean;
   onMenuToggle?: () => void;
+  chain?: ProjectChain;
 }) {
   const wallet = useWallet();
   const [open, setOpen] = useState(false);
 
   return (
-    <header className="backdrop-blur-3xl studio-topbar studio-glass relative z-20 shrink-0 min-h-16.5 px-[clamp(16px,3vw,34px)] py-3 flex items-center justify-between gap-3 border-b border-[#b990ed]/20">
+    <header className="backdrop-blur-3xl studio-topbar studio-glass relative z-20 shrink-0 min-h-16.5 px-[clamp(16px,3vw,34px)] py-3 flex items-center justify-between gap-3 border-b border-[#9de0dd]/20">
       <div className="flex items-center gap-2.5 min-w-0">
         {onMenuToggle && (
           <Button
@@ -33,16 +37,17 @@ export function StudioHeader({
             {menuOpen ? <X size={17} /> : <Menu size={17} />}
           </Button>
         )}
-        <Link href="/" aria-label="Stellar Studio home" className="min-w-0">
+        <Link href="/" aria-label="Chainwork Studio home" className="min-w-0">
           <BrandLogo />
         </Link>
       </div>
       <div className="relative flex flex-wrap items-center gap-2">
-        <span className="studio-network inline-flex items-center gap-1.75 border border-[#392e4d] rounded-[7px] text-[#d7c3ff] px-2.25 py-1.75 text-[12px] whitespace-nowrap">
-          <span className="w-1.5 h-1.5 bg-[#c69cff] rounded-full" />
-          Stellar Testnet
+        <span className="studio-network inline-flex items-center gap-1.75 border border-[#324948] rounded-[7px] text-[#cbf7f5] px-2.25 py-1.75 text-[12px] whitespace-nowrap">
+          <span className="w-1.5 h-1.5 bg-[#aaf1ee] rounded-full" />
+          {chains[chain].network}
         </span>
         <AuthControl />
+        {chain !== "stellar" ? <ChainWallet key={chain} chain={chain} /> : <>
         <Button
           type="button"
           variant="primary"
@@ -62,7 +67,7 @@ export function StudioHeader({
               : "Connect wallet"}
         </Button>
         {open && wallet.walletAddress && (
-          <div className="absolute top-[calc(100%+8px)] right-0 w-[min(280px,85vw)] z-2 p-3.5 border border-[#49395d] rounded-xl bg-[#17121e] shadow-[0_14px_30px_#0007]">
+          <div className="absolute top-[calc(100%+8px)] right-0 w-[min(280px,85vw)] z-2 p-3.5 border border-[#3e5857] rounded-xl bg-[#141c1c] shadow-[0_14px_30px_#0007]">
             <div className="mb-2 flex justify-between gap-4">
               <strong>{wallet.walletName}</strong>
               <button
@@ -94,12 +99,13 @@ export function StudioHeader({
         )}
         {wallet.error && (
           <p
-            className="absolute top-[calc(100%+8px)] right-0 w-[min(280px,85vw)] z-2 p-3.5 border border-[#49395d] rounded-xl bg-[#17121e] shadow-[0_14px_30px_#0007] text-xs text-amber-300"
+            className="absolute top-[calc(100%+8px)] right-0 w-[min(280px,85vw)] z-2 p-3.5 border border-[#3e5857] rounded-xl bg-[#141c1c] shadow-[0_14px_30px_#0007] text-xs text-amber-300"
             role="alert"
           >
             {wallet.error}
           </p>
         )}
+        </>}
       </div>
     </header>
   );

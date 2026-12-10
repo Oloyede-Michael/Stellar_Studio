@@ -1,9 +1,12 @@
 import unittest
+from pathlib import Path
+from tempfile import TemporaryDirectory
 from unittest.mock import Mock, patch
 
 from contract_agent import AgentBuildError, AgentResult, AgentUnavailable, ModelEndpoint
 from contract_runtime import BuildResult, Stage, read_template
-from studio_server import PAUSED_MESSAGE, public_build_text, run_build
+from chain_runtime import chain_sources
+from studio_server import PAUSED_MESSAGE, Studio, public_build_text, run_build
 
 
 class StudioRecoveryTests(unittest.TestCase):
@@ -58,3 +61,21 @@ class StudioRecoveryTests(unittest.TestCase):
             result = run_build(Mock(), "owner", "project", self.sources, "Make an app.", agent_runner=runner)
         runner.assert_called_once()
         self.assertEqual(result[:3], (self.draft, "draft", PAUSED_MESSAGE))
+
+    def test_non_soroban_results_are_saved_without_a_soroban_suite(self):
+        with TemporaryDirectory() as temp:
+            studio = Studio(Path(temp) / "studio.sqlite3", spawn_build=Mock())
+            for chain in ("sui", "evm", "solana"):
+                with self.subTest(chain=chain):
+                    with studio.db(write=True) as db:
+                        db.execute("INSERT INTO projects(id, owner, name, chain, status, source) VALUES (?, ?, ?, ?, 'running', '{}')",
+                                   (chain, "owner", chain, chain))
+                    sources = chain_sources(chain)
+                    result = (sources, "passed", "checks passed", "", b"artifact", "hash", "preview")
+                    studio.record_build("owner", chain, None, result, chain=chain)
+                    with studio.db() as db:
+                        row = studio.project(db, "owner", chain)
+                        self.assertEqual(row["status"], "passed")
+                        self.assertEqual(row["chain"], chain)
+                        self.assertIsNone(row["acceptance_profile"])
+                        self.assertEqual(studio.project(db, "owner", chain, artifact=True)["wasm"], b"artifact")

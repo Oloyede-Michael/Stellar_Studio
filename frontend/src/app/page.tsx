@@ -4,8 +4,8 @@ import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import { BrandLogo } from "@/components/brand-logo";
 import { useRouter } from "next/navigation";
-import { Testimonials } from "@/components/Testimonials";
-import { MeetStellarStudio } from "@/components/MeetStellarStudio";
+import { NetworkHighlights } from "@/components/NetworkHighlights";
+import { MeetChainworkStudio } from "@/components/MeetChainworkStudio";
 import {
   ArrowDown,
   ArrowRight,
@@ -19,9 +19,7 @@ import {
   Rocket,
   ShieldCheck,
   Sparkles,
-  Wallet,
 } from "lucide-react";
-import { useWallet } from "@/context/WalletContext";
 
 const steps = [
   {
@@ -29,7 +27,7 @@ const steps = [
     icon: Sparkles,
     title: "Start with an idea",
     description:
-      "Describe the experience you want to build. Your prompt becomes a working interface and the Soroban logic behind it.",
+      "Describe the experience you want to build. Studio turns the request into contract code, tests, and an interactive preview.",
   },
   {
     number: "02",
@@ -41,7 +39,7 @@ const steps = [
   {
     number: "03",
     icon: Rocket,
-    title: "Ship on Stellar",
+    title: "Deploy on a test network",
     description:
       "Deploy to Testnet and share a live link. No infrastructure setup or smart-contract boilerplate required.",
   },
@@ -65,9 +63,9 @@ const features = [
   {
     icon: Layers3,
     eyebrow: "DEPLOY",
-    title: "Built for the Stellar network",
+    title: "An isolated workspace for each project",
     description:
-      "Take your project from a local preview to a shareable Stellar Testnet app in a few steps.",
+      "Studio sets up your chain’s compiler, test runner, and preview tooling. Start building in your browser.",
   },
 ];
 
@@ -113,7 +111,7 @@ const ideaLanes = [
         category: "LOCAL MARKETPLACE",
         title: "Turn a local idea into an app.",
         description:
-          "Explore a marketplace concept with a clear path from discovery to a Stellar payment.",
+          "Explore a marketplace concept with a clear path from discovery to an onchain payment.",
       },
       {
         icon: Code2,
@@ -139,8 +137,8 @@ const navigationMenus = [
         description: "Understand the changes before you sign.",
       },
       {
-        title: "Stellar deployment",
-        description: "Preview and ship on Stellar Testnet.",
+        title: "Testnet deployment",
+        description: "Review the build and publish to a supported test network.",
       },
     ],
   },
@@ -148,12 +146,12 @@ const navigationMenus = [
     label: "Company",
     items: [
       {
-        title: "About Stellar Studio",
-        description: "A creative workspace for building on Stellar.",
+        title: "About Chainwork Studio",
+        description: "A browser workspace for building onchain apps.",
       },
       {
-        title: "Built for Stellar",
-        description: "Designed around the Stellar and Soroban ecosystem.",
+        title: "Supported chains",
+        description: "Build on Solana, Sui, or EVM chains with Solidity.",
       },
     ],
   },
@@ -203,7 +201,6 @@ const navigationMenus = [
 ];
 
 export default function EntryPage() {
-  const { walletAddress } = useWallet();
   const router = useRouter();
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const navRef = useRef<HTMLElement>(null);
@@ -231,10 +228,6 @@ export default function EntryPage() {
 
   const openWorkspace = () => router.push("/dashboard");
 
-  const truncated = walletAddress
-    ? `${walletAddress.substring(0, 4)}...${walletAddress.substring(walletAddress.length - 4)}`
-    : null;
-
   return (
     <div className="relative min-h-screen overflow-hidden bg-[#000000] text-[#EDEDED] selection:bg-white/20 selection:text-white">
       <div
@@ -248,7 +241,7 @@ export default function EntryPage() {
           <div className="hidden items-center gap-2 rounded-full border border-white/10 bg-white/3 px-2.5 py-0.5 text-xs text-neutral-300 sm:flex">
             <span className="h-1.5 w-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_rgba(52,211,153,0.5)]" />
             <span className="font-mono text-[11px] text-neutral-300">
-              Testnet Live
+              Test networks
             </span>
           </div>
         </div>
@@ -316,33 +309,13 @@ export default function EntryPage() {
         </nav>
 
         <div className="flex items-center gap-3">
-          {truncated ? (
-            <Link
-              href="/dashboard"
-              className="hidden items-center gap-2 px-2 py-1.5 text-xs font-mono text-neutral-300 transition-colors hover:text-white sm:flex"
-            >
-              <span className="text-[#888888]">Connected:</span>
-              <span>{truncated}</span>
-              <ArrowRight className="h-3 w-3" />
-            </Link>
-          ) : (
-            <button
-              onClick={openWorkspace}
-              className="flex cursor-pointer items-center gap-1.5 px-1.5 py-1.5 text-xs font-medium text-neutral-300 transition-colors hover:text-white sm:px-2.5 sm:text-[13px]"
-            >
-              <Fingerprint className="h-3.5 w-3.5 text-neutral-500" />
-              <span>Open Studio</span>
-            </button>
-          )}
-          {truncated && (
-            <Link
-              href="/dashboard"
-              className="flex items-center gap-1.5 px-1.5 py-1.5 text-xs font-medium text-neutral-300 transition-colors hover:text-white sm:hidden"
-            >
-              <Wallet className="h-3.5 w-3.5" />
-              <span>Wallet</span>
-            </Link>
-          )}
+          <button
+            onClick={openWorkspace}
+            className="flex cursor-pointer items-center gap-1.5 px-1.5 py-1.5 text-xs font-medium text-neutral-300 transition-colors hover:text-white sm:px-2.5 sm:text-[13px]"
+          >
+            <Fingerprint className="h-3.5 w-3.5 text-neutral-500" />
+            <span>Open Studio</span>
+          </button>
           <button
             onClick={openWorkspace}
             className="inline-flex h-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/12 bg-white/8 px-3.5 text-xs font-medium text-white shadow-[inset_0_1px_0_rgba(255,255,255,0.06)] transition-colors hover:bg-white/[0.14] sm:h-10 sm:px-4 sm:text-[13px]"
@@ -367,24 +340,22 @@ export default function EntryPage() {
 
           <div className="relative mx-auto flex max-w-4xl flex-col items-center text-center">
             <div className="hero-enter mb-7 inline-flex items-center gap-2 rounded-full border border-white/10 bg-[#090909]/80 px-3 py-1.5 text-xs text-neutral-400 shadow-[0_0_30px_rgba(255,255,255,0.04)] backdrop-blur">
-              <Sparkles className="h-3.5 w-3.5 text-violet-300" />
+              <Sparkles className="h-3.5 w-3.5 text-teal-300" />
               <span className="font-mono text-[11px] text-neutral-300">
-                THE STELLAR APP STUDIO
+                THE ONCHAIN APP STUDIO
               </span>
               <span className="h-3 w-px bg-white/10" />
               <span>Ideas, meet onchain</span>
             </div>
 
             <h1 className="hero-enter hero-enter-delay-one max-w-4xl text-4xl font-medium leading-[1.08] tracking-[-0.045em] text-[#F5F5F5] sm:text-6xl lg:text-7xl">
-              The fastest way from
+              From an idea to an
               <br className="hidden sm:block" />{" "}
-              <span className="hero-title-accent">idea to Stellar app.</span>
+              <span className="hero-title-accent">onchain app.</span>
             </h1>
 
             <p className="hero-enter hero-enter-delay-two mt-6 max-w-2xl text-base leading-7 text-[#999999] sm:text-lg sm:leading-8">
-              Describe what you want to build. Generate the experience,
-              understand every transaction, and deploy to Stellar Testnet—all in
-              one studio.
+              Describe your app and choose Solana, Sui, or Solidity. Studio prepares the workspace, writes the contract, and tests it so you can try a preview in your browser.
             </p>
 
             <div className="hero-enter hero-enter-delay-three mt-8 flex w-full flex-col items-stretch justify-center gap-3 sm:w-auto sm:flex-row sm:items-center">
@@ -416,7 +387,7 @@ export default function EntryPage() {
               </span>
               <span className="inline-flex items-center gap-1.5">
                 <Check className="h-3 w-3 text-emerald-400" />
-                Stellar Testnet
+                Solana Devnet
               </span>
             </div>
           </div>
@@ -429,7 +400,7 @@ export default function EntryPage() {
                 <span className="h-2 w-2 rounded-full bg-white/15" />
                 <span className="h-2 w-2 rounded-full bg-white/15" />
                 <div className="mx-auto flex h-6 w-52 items-center justify-center rounded-md border border-white/6 bg-black/40 font-mono text-[9px] text-neutral-600 sm:w-64">
-                  studio.stellar.app / untitled-project
+                  Chainwork Studio / event-check-in
                 </div>
                 <span className="hidden rounded-md border border-emerald-400/20 bg-emerald-400/8 px-2 py-1 font-mono text-[9px] text-emerald-300 sm:inline-flex">
                   TESTNET
@@ -442,15 +413,15 @@ export default function EntryPage() {
                     <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-neutral-500">
                       Your prompt
                     </span>
-                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-violet-300" />
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-teal-300" />
                   </div>
                   <p className="mt-5 max-w-sm text-sm leading-6 text-neutral-300 sm:text-base sm:leading-7">
                     “Build a simple community fund where members can contribute
                     and see the total raised.”
                   </p>
                   <div className="mt-6 flex items-center gap-2 border-t border-white/[0.07] pt-4">
-                    <div className="flex h-7 w-7 items-center justify-center rounded-md border border-violet-300/15 bg-violet-300/8">
-                      <Sparkles className="h-3.5 w-3.5 text-violet-200" />
+                    <div className="flex h-7 w-7 items-center justify-center rounded-md border border-teal-300/15 bg-teal-300/8">
+                      <Sparkles className="h-3.5 w-3.5 text-teal-200" />
                     </div>
                     <div>
                       <p className="text-[11px] text-neutral-300">
@@ -468,7 +439,7 @@ export default function EntryPage() {
                   </div>
                 </div>
 
-                <div className="bg-[radial-gradient(ellipse_at_50%_0%,rgba(139,92,246,0.07),transparent_60%)] p-5 sm:p-7">
+                <div className="bg-[radial-gradient(ellipse_at_50%_0%,rgba(114,224,220,0.07),transparent_60%)] p-5 sm:p-7">
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-neutral-500">
                       Live preview
@@ -489,8 +460,8 @@ export default function EntryPage() {
                           A little goes a long way.
                         </p>
                       </div>
-                      <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-violet-300/15 bg-violet-300/8">
-                        <Layers3 className="h-4 w-4 text-violet-200" />
+                      <div className="flex h-8 w-8 items-center justify-center rounded-lg border border-teal-300/15 bg-teal-300/8">
+                        <Layers3 className="h-4 w-4 text-teal-200" />
                       </div>
                     </div>
                     <div className="mt-5 rounded-md border border-white/[0.07] bg-white/2 p-3">
@@ -498,7 +469,7 @@ export default function EntryPage() {
                         <span className="text-[10px] text-neutral-500">
                           Total contributed
                         </span>
-                        <span className="font-mono text-[10px] text-violet-200">
+                        <span className="font-mono text-[10px] text-teal-200">
                           XLM
                         </span>
                       </div>
@@ -511,7 +482,7 @@ export default function EntryPage() {
                         </span>
                       </div>
                       <div className="mt-3 h-1 overflow-hidden rounded-full bg-white/[0.07]">
-                        <div className="preview-progress h-full w-[62%] rounded-full bg-linear-to-r from-violet-400 to-indigo-300" />
+                        <div className="preview-progress h-full w-[62%] rounded-full bg-linear-to-r from-teal-400 to-cyan-300" />
                       </div>
                     </div>
                     <div className="mt-3 flex items-center justify-between">
@@ -533,16 +504,16 @@ export default function EntryPage() {
 
               <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/8 bg-[#090909] px-4 py-2.5 sm:px-6">
                 <span className="font-mono text-[9px] text-neutral-600">
-                  SOROBAN CONTRACT · SIMULATION READY
+                  PROGRAM · PREVIEW READY
                 </span>
                 <span className="inline-flex items-center gap-1.5 font-mono text-[9px] text-neutral-500">
                   <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" />
-                  Connected to Stellar Testnet
+                  Solana Devnet project
                 </span>
               </div>
             </div>
             <p className="mt-4 text-center text-[11px] text-neutral-600">
-              From a single prompt to a working, simulated Stellar app.
+              A browser preview of an event check-in app.
             </p>
           </div>
         </section>
@@ -552,7 +523,7 @@ export default function EntryPage() {
           className="relative overflow-hidden border-y border-white/[0.07] bg-[#050505] py-20 sm:py-24"
         >
           <div className="relative z-10 mx-auto max-w-3xl px-4 text-center sm:px-6">
-            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-violet-300/80">
+            <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-teal-300/80">
               A few ideas in motion
             </p>
             <h2
@@ -563,7 +534,7 @@ export default function EntryPage() {
             </h2>
             <p className="mx-auto mt-4 max-w-xl text-sm leading-7 text-neutral-400 sm:text-base">
               Start with a useful idea, shape the experience, and see how it
-              could work on Stellar.
+              could work onchain.
             </p>
           </div>
 
@@ -584,7 +555,7 @@ export default function EntryPage() {
                               <span className="font-mono text-[9px] tracking-[0.16em] text-neutral-500">
                                 SAMPLE IDEA · {category}
                               </span>
-                              <Icon className="h-4 w-4 text-violet-200/80" />
+                              <Icon className="h-4 w-4 text-teal-200/80" />
                             </div>
                             <h3 className="mt-6 text-base font-medium tracking-tight text-neutral-100 sm:text-lg">
                               {title}
@@ -609,7 +580,7 @@ export default function EntryPage() {
         >
           <div className="mx-auto max-w-6xl">
             <div className="max-w-2xl">
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-violet-300/80">
+              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-teal-300/80">
                 A new way to build
               </p>
               <h2 className="mt-4 text-3xl font-medium tracking-[-0.035em] text-white sm:text-4xl lg:text-5xl">
@@ -630,7 +601,7 @@ export default function EntryPage() {
                   >
                     <div className="flex items-center justify-between">
                       <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-white/9 bg-white/3">
-                        <Icon className="h-4 w-4 text-violet-200" />
+                        <Icon className="h-4 w-4 text-teal-200" />
                       </div>
                       <span className="font-mono text-[10px] tracking-[0.16em] text-neutral-600">
                         {eyebrow}
@@ -656,7 +627,7 @@ export default function EntryPage() {
           <div className="mx-auto max-w-6xl">
             <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
               <div>
-                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-violet-300/80">
+                <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-teal-300/80">
                   Three steps. One studio.
                 </p>
                 <h2 className="mt-4 text-3xl font-medium tracking-[-0.035em] text-white sm:text-4xl">
@@ -664,7 +635,7 @@ export default function EntryPage() {
                 </h2>
               </div>
               <p className="max-w-md text-sm leading-6 text-neutral-500">
-                Keep the creative momentum. Stellar Studio handles the path from
+                Keep the creative momentum. Chainwork Studio handles the path from
                 your first idea to a testable app.
               </p>
             </div>
@@ -694,11 +665,11 @@ export default function EntryPage() {
           </div>
         </section>
 
-        {/* Testimonials section */}
-        <Testimonials />
+        {/* NetworkHighlights section */}
+        <NetworkHighlights />
 
-        {/* Meet Stellar Studio section */}
-        <MeetStellarStudio />
+        {/* Meet Chainwork Studio section */}
+        <MeetChainworkStudio />
 
         {/* Final call to action */}
         <section className="px-4 pb-20 sm:px-6 sm:pb-28">
@@ -706,14 +677,13 @@ export default function EntryPage() {
             <div aria-hidden="true" className="final-cta-glow" />
             <div className="relative">
               <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl border border-white/10 bg-white/4">
-                <Sparkles className="h-5 w-5 text-violet-200" />
+                <Sparkles className="h-5 w-5 text-teal-200" />
               </div>
               <h2 className="mx-auto mt-6 max-w-2xl text-3xl font-medium tracking-[-0.04em] text-white sm:text-5xl">
                 Your next idea could be onchain.
               </h2>
               <p className="mx-auto mt-4 max-w-lg text-sm leading-6 text-neutral-400 sm:text-base">
-                Bring the idea. Build the first version. See what it can do on
-                Stellar.
+                Bring an idea and try the first version on Solana, Sui, or an Ethereum test network.
               </p>
               <button
                 onClick={openWorkspace}
@@ -741,13 +711,12 @@ export default function EntryPage() {
                 <Sparkles className="h-4 w-4 text-white" />
               </div>
               <span className="text-xl font-semibold tracking-tight text-neutral-100">
-                Stellar Studio
+                Chainwork Studio
               </span>
             </div>
             <p className="mt-4 max-w-65 text-[13px] leading-6 text-neutral-400">
-              Stellar Studio is the AI-powered builder that helps you turn your
-              ideas into real onchain apps. Describe what you want in natural
-              language, then create, preview, and deploy on Stellar.
+              Chainwork Studio is the AI-powered builder that helps you turn your
+              ideas into testable onchain apps. Each project includes a ready-to-use runtime and an interactive preview.
             </p>
             {/* Social icons */}
             <div className="mt-5 flex items-center gap-2">
@@ -908,7 +877,7 @@ export default function EntryPage() {
         {/* Bottom bar */}
         <div className="border-t border-white/8">
           <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-2 px-6 py-5 text-[12px] text-neutral-500 sm:flex-row">
-            <p>All rights reserved. Copyright © 2026 Stellar Studio, Inc.</p>
+            <p>All rights reserved. Copyright © 2026 Chainwork Studio, Inc.</p>
           </div>
         </div>
       </footer>

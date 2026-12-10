@@ -20,12 +20,13 @@ from uuid import uuid4
 import modal
 
 from acceptance_policy import project_suite
+from chain_runtime import CHAINS, chain_sources
 from contract_agent import AgentBuildError, AgentUnavailable, ModelEndpoint, build_contract, build_output
 from contract_runtime import MAX_SOURCE_BYTES, SOURCE_PATHS, TEMPLATES, UserRuntimes, read_template
 
 ROOT = Path(__file__).resolve().parent
 COOKIE = "stella_workspace"
-PROJECT_ROUTE = re.compile(r"/projects/([0-9a-f]{32})(?:/(build|wasm))?\Z")
+PROJECT_ROUTE = re.compile(r"/projects/([0-9a-f]{32})(?:/(build|wasm|artifact))?\Z")
 INTERNAL_BUILD_NAMES = re.compile(r"\b(?:OpenCode|Qwen(?: model)?)\b", re.IGNORECASE)
 LOGGER = logging.getLogger(__name__)
 RECOVERY_APPROACHES = (
@@ -95,6 +96,8 @@ class Studio:
             if "latest_request" not in columns:
                 db.execute("ALTER TABLE projects ADD COLUMN latest_request TEXT NOT NULL DEFAULT ''")
                 db.execute("UPDATE projects SET latest_request=build_prompt WHERE build_prompt!=''")
+            if "chain" not in columns:
+                db.execute("ALTER TABLE projects ADD COLUMN chain TEXT NOT NULL DEFAULT 'stellar'")
             db.execute("""UPDATE projects SET status='failed', log='Build interrupted by a server restart.'
                           WHERE status='running' AND build_id IS NULL AND build_prompt=''""")
 
@@ -117,15 +120,16 @@ class Studio:
             if row["build_id"] != previous_id or not row["build_prompt"] or row["status"] not in ("running", "draft"):
                 return
             args = (owner, project_id, sources, row["build_prompt"], row["acceptance_profile"])
+            chain_args = {"chain": row["chain"]} if row["chain"] != "stellar" else {}
             if adopt and previous_id:
-                build_id = self.adopt_build(*args, previous_call_id=previous_id)
+                build_id = self.adopt_build(*args, previous_call_id=previous_id, **chain_args)
             else:
-                build_id = self.spawn_build(*args) if self.spawn_build else None
+                build_id = self.spawn_build(*args, **chain_args) if self.spawn_build else None
             db.execute("""UPDATE projects SET status='running', source=?, build_id=?, log='',
                           activity=?, updated_at=CURRENT_TIMESTAMP WHERE id=? AND owner=?""",
                        (json.dumps(sources), build_id, json.dumps([PAUSED_MESSAGE]), project_id, owner))
         if self.jobs is not None:
-            self.jobs.submit(self.build, *args)
+            self.jobs.submit(self.build, *args, **chain_args)
 
     @contextmanager
     def db(self, *, write=False):
@@ -143,8 +147,8 @@ class Studio:
 
     @staticmethod
     def project(db, owner: str, project_id: str, *, artifact: bool = False):
-        fields = "wasm" if artifact else (
-            "id, name, source, status, log, summary, wasm_hash, preview, updated_at, build_id, activity, "
+        fields = "wasm, chain" if artifact else (
+            "id, name, chain, source, status, log, summary, wasm_hash, preview, updated_at, build_id, activity, "
             "acceptance_profile, build_prompt, latest_request"
         )
         row = db.execute(f"SELECT {fields} FROM projects WHERE owner=? AND id=?", (owner, project_id)).fetchone()
@@ -153,7 +157,7 @@ class Studio:
         return row
 
     def build(self, owner: str, project_id: str, sources: dict, prompt: str, acceptance_profile: str | None,
-              *, retry=0, recovery=None) -> None:
+              *, retry=0, recovery=None, chain="stellar") -> None:
         latest = {}
         try:
             with self.runtime_lock:
@@ -171,7 +175,8 @@ class Studio:
                                   AND status='running' AND build_id IS NULL""",
                                (json.dumps(saved["sources"]), owner, project_id))
             result = run_build(self.runtimes, owner, project_id, sources, prompt, publish,
-                               acceptance_profile=acceptance_profile, recovery=recovery, save_recovery=checkpoint_draft)
+                               acceptance_profile=acceptance_profile, recovery=recovery,
+                               save_recovery=checkpoint_draft, chain=chain)
         except Exception as error:
             result = paused_build(sources) if prompt else failed_build(sources, error)
         if prompt and result[1] != "passed":
@@ -182,14 +187,15 @@ class Studio:
                            (json.dumps(saved["sources"]), json.dumps([PAUSED_MESSAGE]), owner, project_id))
             timer = Timer(recovery_delay(retry), self.jobs.submit,
                           args=(self.build, owner, project_id, saved["sources"], prompt, acceptance_profile),
-                          kwargs={"retry": retry + 1, "recovery": saved})
+                          kwargs={"retry": retry + 1, "recovery": saved, "chain": chain})
             timer.daemon = True
             timer.start()
             return
-        self.record_build(owner, project_id, None, result)
+        self.record_build(owner, project_id, None, result, chain=chain)
 
-    def record_build(self, owner, project_id, build_id, result):
+    def record_build(self, owner, project_id, build_id, result, *, chain="stellar"):
         sources, status, log, summary, wasm, wasm_hash, preview, *activity = result
+        suite = project_suite("", sources) if chain == "stellar" else None
         with self.db(write=True) as db:
             db.execute("""UPDATE projects SET source=?, status=?, log=?, summary=?, wasm=?, wasm_hash=?,
                         preview=?, activity=COALESCE(?, activity), build_id=NULL, updated_at=CURRENT_TIMESTAMP,
@@ -197,7 +203,7 @@ class Studio:
                         acceptance_profile=COALESCE(acceptance_profile, ?)
                         WHERE owner=? AND id=? AND status='running' AND build_id IS ?""",
                        (json.dumps(sources), status, log[-96000:], summary[:8000], wasm, wasm_hash,
-                        preview, json.dumps(activity[0]) if activity else None, status, project_suite("", sources),
+                        preview, json.dumps(activity[0]) if activity else None, status, suite,
                         owner, project_id, build_id))
 
     def live_activity(self, build_id):
@@ -241,7 +247,7 @@ class Studio:
             return
         if len(result) == 7:
             result = (*result, self.live_activity(row["build_id"]))
-        self.record_build(owner, project_id, row["build_id"], result)
+        self.record_build(owner, project_id, row["build_id"], result, chain=row["chain"])
 
 
 def failed_build(sources, error):
@@ -270,11 +276,15 @@ def build_log(build):
 
 
 def run_build(runtimes, owner, project_id, sources, prompt, publish=None, *,
-              acceptance_profile=None, agent_runner=build_contract, recovery=None, save_recovery=None):
+              acceptance_profile=None, agent_runner=build_contract, recovery=None, save_recovery=None, chain="stellar"):
     recovery = recovery or {}
     activity = list(recovery.get("activity", []))
     sources = recovery.get("sources", sources)
     identity = {"user_id": owner, "project_id": project_id}
+    if chain != "stellar":
+        from chain_agent import build_chain
+        identity["chain"] = chain
+        agent_runner = build_chain
 
     def report(label):
         nonlocal publish
@@ -363,7 +373,7 @@ class Handler(BaseHTTPRequestHandler):
         self.new_cookie = None
         try:
             if method == "GET" and self.path == "/health":
-                self.write_json({"status": "ok", "service": "stella-workspace"})
+                self.write_json({"status": "ok", "service": "chainwork-workspace", "chains": tuple(CHAINS)})
                 return
             if method != "GET" and self.headers.get("X-Stella-Request") != "1":
                 raise RequestError(HTTPStatus.FORBIDDEN, "Workspace request required.")
@@ -373,8 +383,9 @@ class Handler(BaseHTTPRequestHandler):
             self.write_json({"error": str(error)}, error.status)
         except (TypeError, ValueError, UnicodeError):
             self.write_json({"error": "Invalid workspace request."}, HTTPStatus.BAD_REQUEST)
-        except Exception:
+        except Exception as error:
             self.log_error("Workspace operation failed")
+            LOGGER.error("Workspace operation failed with %s", type(error).__name__)
             self.write_json({"error": "The workspace service could not complete the request."},
                             HTTPStatus.SERVICE_UNAVAILABLE)
 
@@ -422,10 +433,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/projects":
             if method == "GET":
                 with self.studio.db() as db:
-                    rows = db.execute("""SELECT id, name, status, updated_at FROM projects
+                    rows = db.execute("""SELECT id, name, chain, status, updated_at FROM projects
                                          WHERE owner=? ORDER BY updated_at DESC, rowid DESC""", (owner,)).fetchall()
                 self.write_json({"projects": [dict(row) for row in rows],
                                  "templates": TEMPLATES,
+                                 "chains": tuple(CHAINS),
                                  "agent_enabled": bool(ModelEndpoint.configured_url())})
                 return
             if method == "POST":
@@ -436,11 +448,15 @@ class Handler(BaseHTTPRequestHandler):
                 template_id = data.get("template_id", "starter")
                 if not isinstance(template_id, str) or template_id not in self.studio.templates:
                     raise RequestError(HTTPStatus.BAD_REQUEST, "Choose an available project template.")
+                chain = data.get("chain", "stellar")
+                if not isinstance(chain, str) or chain not in (*CHAINS, "stellar"):
+                    raise RequestError(HTTPStatus.BAD_REQUEST, "Choose Solana, Sui or Solidity.")
+                starter = self.studio.templates[template_id] if chain == "stellar" else chain_sources(chain)
                 project_id = uuid4().hex
                 with self.studio.db(write=True) as db:
-                    db.execute("INSERT INTO projects (id, owner, name, source) VALUES (?, ?, ?, ?)",
-                               (project_id, owner, name.strip(), json.dumps(self.studio.templates[template_id])))
-                self.write_json({"id": project_id}, HTTPStatus.CREATED)
+                    db.execute("INSERT INTO projects (id, owner, name, source, chain) VALUES (?, ?, ?, ?, ?)",
+                               (project_id, owner, name.strip(), json.dumps(starter), chain))
+                self.write_json({"id": project_id, "chain": chain}, HTTPStatus.CREATED)
                 return
         match = PROJECT_ROUTE.fullmatch(self.path)
         if not match:
@@ -451,12 +467,14 @@ class Handler(BaseHTTPRequestHandler):
             self.studio.reconcile_build(owner, project_id)
         if method == "GET":
             with self.studio.db() as db:
-                row = self.studio.project(db, owner, project_id, artifact=action == "wasm")
-            if action == "wasm":
+                row = self.studio.project(db, owner, project_id, artifact=action in ("wasm", "artifact"))
+            if action in ("wasm", "artifact"):
                 wasm = row["wasm"]
-                if wasm is None:
+                if wasm is None or (action == "wasm" and row["chain"] != "stellar"):
                     raise RequestError(HTTPStatus.NOT_FOUND, "Build and pass the project tests first.")
-                self.start_response(HTTPStatus.OK, "application/wasm", len(wasm))
+                content_type = {"stellar": "application/wasm", "solana": "application/octet-stream"}.get(
+                    row["chain"], "application/json")
+                self.start_response(HTTPStatus.OK, content_type, len(wasm))
                 self.wfile.write(wasm)
                 return
             if action is None:
@@ -481,13 +499,15 @@ class Handler(BaseHTTPRequestHandler):
             resume = action == "build" and data.get("resume") is True
             if not isinstance(prompt, str) or len(prompt) > 8000:
                 raise RequestError(HTTPStatus.BAD_REQUEST, "Keep the prompt within 8,000 characters.")
-            if not resume and (not isinstance(source, dict) or set(source) != set(SOURCE_PATHS)
-                    or any(not isinstance(text, str) or len(text.encode()) > MAX_SOURCE_BYTES
-                           for text in source.values())):
-                raise RequestError(HTTPStatus.BAD_REQUEST, "Send the workspace's five source files within 128 KiB each.")
             with self.studio.db(write=True) as db:
                 db.execute("BEGIN IMMEDIATE")
                 row = self.studio.project(db, owner, project_id)
+                chain = row["chain"]
+                paths = CHAINS[chain].paths if chain in CHAINS else SOURCE_PATHS
+                if not resume and (not isinstance(source, dict) or set(source) != set(paths)
+                        or any(not isinstance(text, str) or len(text.encode()) > MAX_SOURCE_BYTES
+                               for text in source.values())):
+                    raise RequestError(HTTPStatus.BAD_REQUEST, "Send the five editable files for this chain, within 128 KiB each.")
                 if row["status"] == "running":
                     raise RequestError(HTTPStatus.CONFLICT, "A build is already running.")
                 previous_source = json.loads(row["source"])
@@ -498,9 +518,10 @@ class Handler(BaseHTTPRequestHandler):
                 if prompt and not ModelEndpoint.configured_url():
                     raise RequestError(HTTPStatus.SERVICE_UNAVAILABLE, "Studio's model is temporarily unavailable.")
                 acceptance_profile = (row["acceptance_profile"] or project_suite(prompt, source)
-                                      or project_suite("", previous_source))
+                                      or project_suite("", previous_source)) if chain == "stellar" else None
+                chain_args = {"chain": chain} if chain != "stellar" else {}
                 if action == "build" or source != previous_source:
-                    build_id = (self.studio.spawn_build(owner, project_id, source, prompt, acceptance_profile)
+                    build_id = (self.studio.spawn_build(owner, project_id, source, prompt, acceptance_profile, **chain_args)
                                 if action and self.studio.spawn_build else None)
                     db.execute("""UPDATE projects SET source=?, status=?, log='', summary='', activity='[]', wasm=NULL,
                                 wasm_hash=NULL, preview=NULL, build_id=?, acceptance_profile=?, build_prompt=?,
@@ -511,7 +532,7 @@ class Handler(BaseHTTPRequestHandler):
                                 prompt if action else "", prompt if action else "", prompt,
                                 project_id, owner))
             if action == "build" and self.studio.jobs is not None:
-                self.studio.jobs.submit(self.studio.build, owner, project_id, source, prompt, acceptance_profile)
+                self.studio.jobs.submit(self.studio.build, owner, project_id, source, prompt, acceptance_profile, **chain_args)
             self.write_json({"id": project_id}, HTTPStatus.ACCEPTED if action else HTTPStatus.OK)
             return
         raise RequestError(HTTPStatus.METHOD_NOT_ALLOWED, "Method unavailable for this workspace route.")

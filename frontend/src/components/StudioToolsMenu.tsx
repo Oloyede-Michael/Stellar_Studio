@@ -142,7 +142,7 @@ export function StudioHomeLink({
       } : undefined}
       className="studio-project mb-3 flex items-center gap-2.25 rounded-lg border border-transparent p-2.25 text-[13px]"
     >
-      <House size={16} className="shrink-0 text-[#a993c9]" aria-hidden="true" />
+      <House size={16} className="shrink-0 text-[#9bc1c0]" aria-hidden="true" />
       Home
     </Link>
   );
@@ -169,14 +169,14 @@ export function StudioToolsMenu({
   return (
     /*
      * studio-tools-menu:
-     *   mt-[12px] pt-[12px] grid gap-[3px] border-t border-[#292431]
+     *   mt-[12px] pt-[12px] grid gap-[3px] border-t border-[#262f2f]
      *
      * Hover/active/open states handled by globals.css via
      * .studio-tools-menu selectors.
      */
     <nav
       aria-label="Stellar tools"
-      className="studio-tools-menu mt-3 pt-3 grid gap-0.75 border-t border-[#292431]"
+      className="studio-tools-menu mt-3 pt-3 grid gap-0.75 border-t border-[#262f2f]"
     >
       {/* studio-menu-root */}
       <Link
@@ -209,7 +209,7 @@ export function StudioToolsMenu({
             /* studio-tools-menu details a */
             <Link
               key={id}
-              className="block px-2 py-1.5 pl-7.5 rounded-[7px] text-[12px] text-[#c7b6d5]"
+              className="block px-2 py-1.5 pl-7.5 rounded-[7px] text-[12px] text-[#bad1d0]"
               href={toolLink(id)}
               data-sky-target=""
               scroll={false}

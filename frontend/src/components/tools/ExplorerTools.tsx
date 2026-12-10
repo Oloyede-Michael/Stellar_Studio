@@ -65,7 +65,7 @@ export function XdrTool({ mode }: { mode: "decode" | "encode" | "diff" }) {
         });
       }}
     >
-      <label className="grid content-start gap-1.25 text-[13px] text-[#e5dced]">
+      <label className="grid content-start gap-1.25 text-[13px] text-[#deebea]">
         XDR type
         <select
           className={inputVariants()}
@@ -134,7 +134,7 @@ export function RpcExplorer() {
         if (!running) void run(() => queryRpc(method, JSON.parse(params)));
       }}
     >
-      <label className="grid content-start gap-1.25 text-[13px] text-[#e5dced]">
+      <label className="grid content-start gap-1.25 text-[13px] text-[#deebea]">
         RPC method
         <select
           className={inputVariants()}
@@ -205,7 +205,7 @@ export function HorizonExplorer() {
       }}
     >
       <FieldGrid>
-        <label className="grid content-start gap-1.25 text-[13px] text-[#e5dced]">
+        <label className="grid content-start gap-1.25 text-[13px] text-[#deebea]">
           Horizon endpoint
           <select
             className={inputVariants()}
@@ -343,7 +343,7 @@ export function SavedReferences() {
           {items.map(({ kind, value }) => (
             <li
               key={value}
-              className="flex justify-between flex-wrap gap-2 border-b border-[#302739] py-2.25"
+              className="flex justify-between flex-wrap gap-2 border-b border-[#2a3636] py-2.25"
             >
               <div>
                 <strong>{kind}</strong>

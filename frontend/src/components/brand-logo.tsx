@@ -46,7 +46,7 @@ export function BrandLogo({
       </div>
       {showText && (
         <span className="text-[14px] font-medium tracking-tight text-[#EDEDED] whitespace-nowrap">
-          Stellar Studio
+          Chainwork Studio
         </span>
       )}
     </div>

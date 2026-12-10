@@ -14,9 +14,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "Stellar Studio | Turn plain-English ideas into live Stellar apps",
+  title: "Chainwork Studio | Build onchain apps in your browser",
   description:
-    "Autonomous no-code builder for Stellar & Soroban smart contracts with pre-transaction simulation.",
+    "Describe, build, and test Solana programs, Sui Move packages, and Solidity smart contracts in isolated workspaces.",
 };
 
 export default function RootLayout({

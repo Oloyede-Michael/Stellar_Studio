@@ -237,7 +237,7 @@ export function ContractDeployment({
 
   return (
     /* studio-deployment */
-    <section className="studio-glass mt-3.75 p-4.25 min-w-0 border border-[#b990ed]/20 rounded-xl">
+    <section className="studio-glass mt-3.75 p-4.25 min-w-0 border border-[#9de0dd]/20 rounded-xl">
       {/* studio-deployment h3 */}
       <h3 className="mb-2.25 text-[15px] font-[650]">Deploy to Testnet</h3>
 
@@ -245,7 +245,7 @@ export function ContractDeployment({
         <div className="space-y-2">
           <p>Contract confirmed</p>
           <a
-            className="break-all text-violet-300"
+            className="break-all text-teal-300"
             href={`https://lab.stellar.org/r/testnet/contract/${receipt.contractId}`}
             target="_blank"
             rel="noreferrer"

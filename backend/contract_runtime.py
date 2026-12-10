@@ -187,24 +187,9 @@ class ContractRuntime:
 
             if report:
                 report("Building browser preview")
-            frontend = self._run(
-                "/opt/stella-preview/node_modules/.bin/esbuild", "preview/app.js", "preview/style.css",
-                "--bundle", "--platform=browser", "--outdir=/tmp/stella-preview",
-            )
+            frontend, preview = self._compile_preview()
             if frontend.exit_code:
                 return BuildResult(build=build, frontend=frontend)
-            def encoded(path: str) -> str:
-                if files.stat(path).size > MAX_ARTIFACT_BYTES:
-                    raise ValueError("Compiled preview file exceeds 512 KiB.")
-                return base64.b64encode(files.read_bytes(path)).decode("ascii")
-
-            markup = self._sandbox.filesystem.read_text(f"{PROJECT}/preview/index.html")
-            css = encoded("/tmp/stella-preview/style.css")
-            script = encoded("/tmp/stella-preview/app.js")
-            preview = (
-                f'<link rel="stylesheet" href="data:text/css;base64,{css}">'
-                f'{markup}<script src="data:application/javascript;base64,{script}"></script>'
-            )
             suite = acceptance_profile or project_suite("", {"src/lib.rs": files.read_text(f"{PROJECT}/src/lib.rs")})
 
             # Capture the bytes before native tests can modify sandbox files.
@@ -216,6 +201,27 @@ class ContractRuntime:
             passed = browser_check is not None and browser_check.exit_code == 0
             return BuildResult(build, tests, wasm if passed else None, preview if passed else None, frontend,
                                contract_check, browser_check)
+
+    def _compile_preview(self):
+        frontend = self._run(
+            "/opt/stella-preview/node_modules/.bin/esbuild", "preview/app.js", "preview/style.css",
+            "--bundle", "--platform=browser", "--outdir=/tmp/stella-preview",
+        )
+        if frontend.exit_code:
+            return frontend, None
+        files = self._sandbox.filesystem
+
+        def encoded(path: str) -> str:
+            if files.stat(path).size > MAX_ARTIFACT_BYTES:
+                raise ValueError("Compiled preview file exceeds 512 KiB.")
+            return base64.b64encode(files.read_bytes(path)).decode("ascii")
+
+        markup = files.read_text(f"{PROJECT}/preview/index.html")
+        css = encoded("/tmp/stella-preview/style.css")
+        script = encoded("/tmp/stella-preview/app.js")
+        preview = (f'<link rel="stylesheet" href="data:text/css;base64,{css}">'
+                   f'{markup}<script src="data:application/javascript;base64,{script}"></script>')
+        return frontend, preview
 
     def _acceptance(self, suite: str | None, wasm: bytes, preview: str,
                     report: Callable[[str], None] | None) -> tuple[Stage | None, Stage | None]:
@@ -293,36 +299,40 @@ class UserRuntimes:
     def __init__(self, modal_app: modal.App = app, *, idle_timeout: int | None = 300) -> None:
         self._app = modal_app
         self._idle_timeout = idle_timeout
-        self._live: dict[tuple[str, str], ContractRuntime] = {}
+        self._live: dict[tuple[str, str, str], ContractRuntime] = {}
         self._lock = Lock()
 
-    def open(self, *, user_id: str, project_id: str) -> ContractRuntime:
+    def open(self, *, user_id: str, project_id: str, chain: str = "stellar") -> ContractRuntime:
         """Use the authenticated user ID supplied by the Studio backend."""
         if not user_id or not project_id:
             raise ValueError("User and project IDs are required.")
 
-        key = (user_id, project_id)
+        key = (user_id, project_id, chain)
         with self._lock:
             current = self._live.get(key)
             if current is not None and current.is_running():
                 return current
 
+            sandbox_image = image
+            if chain != "stellar":
+                from chain_runtime import ChainRuntime, workspace_image
+                sandbox_image = workspace_image(chain)
             sandbox = modal.Sandbox.create(
                 "sleep", "infinity",
                 app=self._app,
-                image=image,
+                image=sandbox_image,
                 block_network=True,
                 cpu=(2, 2),
                 memory=(4096, 4096),
                 timeout=1800,
                 idle_timeout=self._idle_timeout,
             )
-            runtime = ContractRuntime(sandbox, self._app)
+            runtime = ContractRuntime(sandbox, self._app) if chain == "stellar" else ChainRuntime(sandbox, self._app, chain)
             self._live[key] = runtime
             return runtime
 
-    def close(self, *, user_id: str, project_id: str) -> None:
-        key = (user_id, project_id)
+    def close(self, *, user_id: str, project_id: str, chain: str = "stellar") -> None:
+        key = (user_id, project_id, chain)
         with self._lock:
             runtime = self._live.get(key)
             if runtime is not None:

@@ -4,7 +4,7 @@
 
 /* Focus ring for the entire shell */
 .studio-shell *:focus-visible {
-  outline: 2px solid #bea1f0;
+  outline: 2px solid #ace5e3;
   outline-offset: 2px;
 }
 
@@ -20,29 +20,29 @@
 
 /* Glass highlights for current and hovered workspace views. */
 .studio-tabs button:hover {
-  background-color: #b58bdf1a;
-  color: #f1e7ff;
+  background-color: #97d3d11a;
+  color: #eafcfb;
 }
 
 .studio-tabs button[aria-pressed="true"] {
-  background: linear-gradient(135deg, #d5adff40, #a069d526);
-  box-shadow: inset 0 0 0 1px #d5adff36;
-  color: #eadbff;
+  background: linear-gradient(135deg, #b8f4f140, #78c6c326);
+  box-shadow: inset 0 0 0 1px #b8f4f136;
+  color: #e0faf9;
 }
 
 /* Project list button – active / hover */
 .studio-project[aria-current],
 .studio-project:hover:not(:disabled) {
-  background: linear-gradient(135deg, #d5adff2b, #a069d515);
-  border-color: #b990ed35;
+  background: linear-gradient(135deg, #b8f4f12b, #78c6c315);
+  border-color: #9de0dd35;
 }
 
 /* Tools-menu: hover & active-link highlight */
 .studio-tools-menu a:hover,
 .studio-tools-menu summary:hover,
 .studio-tools-menu a[aria-current] {
-  background: linear-gradient(135deg, #d5adff2b, #a069d515);
-  color: #f1e7ff;
+  background: linear-gradient(135deg, #b8f4f12b, #78c6c315);
+  color: #eafcfb;
 }
 
 /* Chevron rotates when <details> is open */
@@ -58,7 +58,7 @@
 /* Tool card link hover */
 .studio-tool-card a:hover {
   color: #ffffff;
-  background: #b58bdf1a;
+  background: #97d3d11a;
   border-radius: 6px;
 }
 
@@ -158,7 +158,7 @@ body {
   left: 0;
   height: 792px;
   background:
-    radial-gradient(ellipse 78% 52% at 50% 0%, rgba(108, 72, 179, 0.17), transparent 78%),
+    radial-gradient(ellipse 78% 52% at 50% 0%, rgba(87,164,161,0.17), transparent 78%),
     radial-gradient(ellipse 85% 42% at 50% 8%, rgba(255, 255, 255, 0.04), transparent 74%);
   pointer-events: none;
 }
@@ -181,7 +181,7 @@ body {
   position: absolute;
   top: 10px;
   left: 50%;
-  border: 1px solid rgba(198, 174, 255, 0.075);
+  border: 1px solid rgba(185,244,241,0.075);
   border-radius: 50%;
   transform: translateX(-50%) rotate(-12deg);
 }
@@ -196,7 +196,7 @@ body {
   top: 35px;
   width: 960px;
   height: 405px;
-  border-color: rgba(198, 174, 255, 0.055);
+  border-color: rgba(185,244,241,0.055);
   transform: translateX(-50%) rotate(9deg);
   animation: orbit-drift-two 30s ease-in-out infinite alternate;
 }
@@ -215,8 +215,8 @@ body {
   width: 5px;
   height: 5px;
   border-radius: 50%;
-  background: #d7c6ff;
-  box-shadow: 0 0 18px 4px rgba(173, 137, 255, 0.45);
+  background: #cef7f5;
+  box-shadow: 0 0 18px 4px rgba(154,238,235,0.45);
   animation: particle-float 5s ease-in-out infinite;
 }
 
@@ -250,7 +250,7 @@ body {
 }
 
 .hero-title-accent {
-  background: linear-gradient(105deg, #f3efff 10%, #cbb6ff 49%, #9b83e9 90%);
+  background: linear-gradient(105deg, #f1fdfc 10%, #c0f5f3 49%, #91dbd8 90%);
   background-clip: text;
   -webkit-background-clip: text;
   color: transparent;
@@ -276,7 +276,7 @@ body {
   position: absolute;
   inset: -25% 7% 15%;
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(113, 81, 183, 0.16), transparent 67%);
+  background: radial-gradient(ellipse, rgba(95,169,166,0.16), transparent 67%);
   filter: blur(36px);
   pointer-events: none;
 }
@@ -297,7 +297,7 @@ body {
   width: 3px;
   height: 3px;
   border-radius: 50%;
-  background: #b6a0e8;
+  background: #aadedc;
   animation: typing-pulse 1.1s ease-in-out infinite;
 }
 
@@ -319,7 +319,7 @@ body {
 
 .feature-card:hover {
   transform: translateY(-4px);
-  border-color: rgba(196, 174, 255, 0.22);
+  border-color: rgba(185,244,241,0.22);
   background-color: #101010;
 }
 
@@ -336,12 +336,12 @@ body {
 }
 
 .workflow-card:hover {
-  border-color: rgba(196, 174, 255, 0.2);
+  border-color: rgba(185,244,241,0.2);
   background-color: #0b0b0b;
 }
 
 .workflow-line {
-  background: linear-gradient(90deg, transparent, rgba(196, 174, 255, 0.35), transparent);
+  background: linear-gradient(90deg, transparent, rgba(185,244,241,0.35), transparent);
   opacity: 0.55;
   transition: opacity 220ms ease;
 }
@@ -352,8 +352,8 @@ body {
 
 .final-cta {
   background:
-    radial-gradient(ellipse 60% 100% at 50% 100%, rgba(112, 80, 181, 0.13), transparent 80%),
-    linear-gradient(140deg, #0d0d0d, #080808 58%, #0c0a10);
+    radial-gradient(ellipse 60% 100% at 50% 100%, rgba(94,167,164,0.13), transparent 80%),
+    linear-gradient(140deg, #0d0d0d, #080808 58%, #0b0f0f);
 }
 
 .final-cta-glow {
@@ -364,7 +364,7 @@ body {
   height: 340px;
   transform: translateX(-50%);
   border-radius: 50%;
-  background: radial-gradient(ellipse, rgba(133, 101, 200, 0.12), transparent 68%);
+  background: radial-gradient(ellipse, rgba(115,186,183,0.12), transparent 68%);
   pointer-events: none;
 }
 
@@ -406,7 +406,7 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.085);
   border-radius: 0.85rem;
   background:
-    radial-gradient(ellipse at 90% 0%, rgba(128, 96, 191, 0.1), transparent 46%),
+    radial-gradient(ellipse at 90% 0%, rgba(109,178,175,0.1), transparent 46%),
     linear-gradient(145deg, #0d0d10, #080808 70%);
   transition:
     border-color 220ms ease,
@@ -416,7 +416,7 @@ body {
 
 .idea-card:hover {
   transform: translateY(-3px);
-  border-color: rgba(196, 174, 255, 0.24);
+  border-color: rgba(185,244,241,0.24);
   background-color: #101012;
 }
 
@@ -448,8 +448,8 @@ body {
 }
 
 .footer-wordmark:hover {
-  color: rgba(218, 202, 255, 0.15);
-  text-shadow: 0 0 48px rgba(149, 112, 220, 0.22);
+  color: rgba(209,248,246,0.15);
+  text-shadow: 0 0 48px rgba(127,205,202,0.22);
 }
 
 /* ——— Testimonial marquee ——— */
@@ -490,7 +490,7 @@ body {
 
 .testimonial-card:hover {
   transform: translateY(-3px);
-  border-color: rgba(139, 92, 246, 0.25);
+  border-color: rgba(114,224,220,0.25);
   background-color: #161616;
 }
 
@@ -509,7 +509,7 @@ body {
   }
 }
 
-/* ——— Meet Stellar Studio bento cards ——— */
+/* ——— Meet Chainwork Studio bento cards ——— */
 .meet-card {
   transition: border-color 300ms ease, box-shadow 300ms ease, transform 300ms ease;
 }

@@ -134,7 +134,7 @@ export function TransactionTools({
       >
         {mode === "payment" ? (
           <>
-            <label className="grid content-start gap-1.25 text-[13px] text-[#e5dced]">
+            <label className="grid content-start gap-1.25 text-[13px] text-[#deebea]">
               Operation
               <select
                 className={inputVariants()}

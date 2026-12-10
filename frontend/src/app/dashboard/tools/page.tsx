@@ -46,11 +46,11 @@ function ToolView({
           {groups.map(({ label, icon: Icon, ids }) => (
             /* studio-tool-card */
             <section
-              className="studio-glass studio-tool-card grid gap-0.5 p-4.5 border border-[#b990ed]/20 rounded-xl content-start"
+              className="studio-glass studio-tool-card grid gap-0.5 p-4.5 border border-[#9de0dd]/20 rounded-xl content-start"
               key={label}
             >
               {/* studio-tool-card h2 */}
-              <h2 className="flex items-center gap-2 text-[14px] font-[650] pb-2 text-[#dfccff]">
+              <h2 className="flex items-center gap-2 text-[14px] font-[650] pb-2 text-[#d3f8f6]">
                 <Icon size={17} />
                 {label}
               </h2>
@@ -58,7 +58,7 @@ function ToolView({
                 /* studio-tool-card a — hover handled by globals.css */
                 <Link
                   key={tool}
-                  className="flex justify-between items-center gap-1.5 px-1.25 py-1.75 text-[#d6c9e1] text-[13px]"
+                  className="flex justify-between items-center gap-1.5 px-1.25 py-1.75 text-[#ccdedd] text-[13px]"
                   href={toolLink(tool)}
                   data-sky-target=""
                   scroll={false}
@@ -100,9 +100,9 @@ function ToolView({
     case "deploy":
       return (
         /* studio-tool-form */
-        <div className="studio-glass grid gap-3.5 p-4.5 border border-[#b990ed]/20 rounded-xl max-w-218.75">
+        <div className="studio-glass grid gap-3.5 p-4.5 border border-[#9de0dd]/20 rounded-xl max-w-218.75">
           {/* studio-tool-note */}
-          <p className="text-[#bcadc8] text-[13px] leading-[1.55]">
+          <p className="text-[#b1c4c3] text-[13px] leading-[1.55]">
             Choose a project, run Build &amp; test, then open Deployment options
             to review the Wasm upload and contract creation.
           </p>
@@ -150,7 +150,7 @@ export default function ToolsPage() {
 
   return (
     /* studio-shell */
-    <div className="studio-shell flex flex-col h-full overflow-hidden text-[#f1edf7]">
+    <div className="studio-shell flex flex-col h-full overflow-hidden text-[#eef6f5]">
       <StudioHeader
         menuOpen={mobileMenuOpen}
         onMenuToggle={() => setMobileMenuOpen((open) => !open)}
@@ -166,14 +166,14 @@ export default function ToolsPage() {
         )}
         {/* studio-sidebar */}
         <aside
-          className={`studio-sidebar studio-glass min-w-0 p-[19px_14px] border-r border-[#b990ed]/20 h-full overflow-y-auto scrollbar-thin shrink-0 max-[720px]:fixed max-[720px]:inset-y-0 max-[720px]:left-0 max-[720px]:z-40 max-[720px]:w-[min(280px,82vw)] max-[720px]:bg-[#110c19]/95 max-[720px]:shadow-[12px_0_36px_rgba(0,0,0,0.65)] max-[720px]:transition-transform max-[720px]:duration-200 max-[720px]:ease-out ${
+          className={`studio-sidebar studio-glass min-w-0 p-[19px_14px] border-r border-[#9de0dd]/20 h-full overflow-y-auto scrollbar-thin shrink-0 max-[720px]:fixed max-[720px]:inset-y-0 max-[720px]:left-0 max-[720px]:z-40 max-[720px]:w-[min(280px,82vw)] max-[720px]:bg-[#0e1717]/95 max-[720px]:shadow-[12px_0_36px_rgba(0,0,0,0.65)] max-[720px]:transition-transform max-[720px]:duration-200 max-[720px]:ease-out ${
             mobileMenuOpen
               ? "max-[720px]:translate-x-0"
               : "max-[720px]:-translate-x-full max-[720px]:pointer-events-none"
           }`}
         >
-          <div className="hidden max-[720px]:flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#b990ed]/15">
-            <span className="text-xs font-semibold uppercase tracking-wider text-[#c9a8f3]">
+          <div className="hidden max-[720px]:flex items-center justify-between gap-2 pb-3 mb-3 border-b border-[#9de0dd]/15">
+            <span className="text-xs font-semibold uppercase tracking-wider text-[#b3e8e6]">
               Menu
             </span>
             <Button

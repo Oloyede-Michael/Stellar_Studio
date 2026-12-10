@@ -1,7 +1,10 @@
+import type { NewChain, ProjectChain } from "@/services/chains";
+
 export type BuildStatus = "draft" | "running" | "passed" | "failed";
 export type ProjectSummary = {
   id: string;
   name: string;
+  chain?: ProjectChain;
   status: BuildStatus;
   updated_at: string;
 };
@@ -18,6 +21,7 @@ export type Project = ProjectSummary & {
 type WorkspaceSummary = {
   projects: ProjectSummary[];
   agent_enabled: boolean;
+  chains?: NewChain[];
 };
 
 export async function workspaceRequest<T>(

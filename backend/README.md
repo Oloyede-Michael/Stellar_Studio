@@ -1,14 +1,22 @@
-# Stellar Studio backend
+# Chainwork Studio backend
 
-The starter proves one full contract workflow. It stores a 32-byte digest on Stellar and lets the wallet selected at deployment update it. The workspace can build other Soroban contracts by replacing the Rust source and its tests.
+## Chainwork runtimes and agent references
+
+Each project picks one build image. Solana uses Agave 3.1.10 and Rust 1.91.1, Sui uses the Testnet Sui 1.85.2 Move toolchain, and EVM uses Foundry 1.7.1 and Solidity 0.8.30. The images precompile the starter and cache its dependencies. The agent can only write the two contract files and three preview files. The workspace exports an artifact after contract tests and the independent browser check pass.
+
+- Solana loads the pinned [Foundation skills](https://solana.com/skills) and queries the [Solana developer MCP](https://mcp.solana.com/) for build and account guidance.
+- Sui reads pinned [Mysten Labs skills](https://docs.sui.io/skills) and targeted [Sui documentation](https://docs.sui.io/llms.txt) or [Move Book](https://move-book.com/) pages. To enable the authenticated [Sui MCP](https://docs.sui.io/getting-started/sui-mcp-server), set `CHAINWORK_SUI_DOCS_SECRET` to the name of a Modal secret containing `CHAINWORK_SUI_MCP_TOKEN`, a valid Sui MCP OAuth access token. Without a token, the worker uses the skills and public docs.
+- Solidity uses the pinned [Solidity reference](https://docs.soliditylang.org/en/v0.8.30/) with [Foundry](https://getfoundry.sh/) and [OpenZeppelin Contracts](https://docs.openzeppelin.com/contracts/5.x/).
+
+The compiler sandbox stays offline while the agent controller retrieves documentation. Existing Soroban projects use the Stellar adapter described below.
 
 ## Serve the workspace API
 
-Run `python -m modal deploy --strategy=recreate modal_backend.py` from this directory after installing the requirements. The web function requires a Modal proxy token. The Next.js server forwards requests with that credential. The API container owns SQLite on the `stella-studio-projects` Volume. Builds run as separate Modal functions and the API records their results when a project is polled.
+Run `python -m modal deploy --strategy=recreate modal_backend.py` from this directory after installing the requirements. The web function requires a Modal proxy token. The Next.js server forwards requests with that credential. The API container owns SQLite on the `chainwork-studio-projects` Volume. Builds run as separate Modal functions and the API records their results when a project is polled.
 
-For local API development, run `python studio_server.py`. See the [frontend setup](../README.md#run-studio-with-a-hosted-backend) for the API URL and proxy configuration.
+For local API development, run `python studio_server.py`. See the [frontend setup](../README.md#run-the-frontend) for the API URL and proxy configuration.
 
-## Run the Modal smoke test
+## Run the legacy Stellar smoke test
 
 Use Python 3.11 or newer and an authenticated Modal profile. Run these commands from this directory.
 
@@ -19,7 +27,7 @@ python -m modal run contract_runtime.py::smoke
 
 The first run builds the image with Rust 1.91.1, the `wasm32v1-none` target, Stellar CLI 30.0.1, the dependencies in `Cargo.lock`, Node and esbuild. The smoke test opens two isolated projects with the same project ID under different users, checks that their edits are separate, and builds and tests the first project. If the run passes, it writes `build/stella_starter.wasm` and prints its SHA-256 digest.
 
-## Project templates
+## Legacy Stellar project templates
 
 Choose a template in **New project** and select **Build & test**. Each project receives its own copy of the template source. The browser previews are local simulations you can try before deploying to Testnet.
 

@@ -1,15 +1,12 @@
-import Link from "next/link";
 import { useRef } from "react";
 import {
   ArrowRight,
-  Box,
   ClipboardCheck,
   Layers3,
   MessageSquare,
   Users,
-  Wallet,
 } from "lucide-react";
-import { toolLink, tools, type ToolId } from "@/components/StudioToolsMenu";
+import { chains, projectChains } from "@/services/chains";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/input";
 
@@ -34,24 +31,16 @@ const examples = [
   },
 ];
 
-const shortcuts = [
-  { id: "fund", icon: Wallet },
-  { id: "payment", icon: Layers3 },
-  { id: "contract", icon: Box },
-] as const satisfies ReadonlyArray<{ id: ToolId; icon: typeof Wallet }>;
-
 export function DashboardHome({
   prompt,
   setPrompt,
   canStart,
   startProject,
-  allowTools,
 }: {
   prompt: string;
   setPrompt: (prompt: string) => void;
   canStart: boolean;
   startProject: (prompt: string) => void;
-  allowTools: () => boolean;
 }) {
   const promptInput = useRef<HTMLTextAreaElement>(null);
 
@@ -59,15 +48,15 @@ export function DashboardHome({
     <div className="mx-auto grid max-w-280 gap-9 py-[clamp(12px,3vw,40px)]">
       <div className="grid min-h-32 content-center gap-2.5 sm:min-h-42">
         <h1 className="text-[clamp(34px,5vw,60px)] leading-[1.05] font-semibold tracking-[-0.055em]">
-          Build on Stellar
+          Build your first onchain app
         </h1>
-        <p className="max-w-md text-sm leading-relaxed text-[#d2c5df] sm:text-base">
-          Describe what you want to make, or try an example prompt.
+        <p className="max-w-md text-sm leading-relaxed text-[#c9dbdb] sm:text-base">
+          Describe what you want to make. Studio prepares the workspace and tests your contract on the chain you choose.
         </p>
       </div>
 
       <form
-        className="studio-glass grid gap-3 rounded-2xl border border-[#b990ed]/25 p-4 sm:p-5"
+        className="studio-glass grid gap-3 rounded-2xl border border-[#9de0dd]/25 p-4 sm:p-5"
         onSubmit={(event) => {
           event.preventDefault();
           if (canStart && prompt.trim()) startProject(prompt.trim());
@@ -100,15 +89,15 @@ export function DashboardHome({
                 setPrompt(examplePrompt);
                 promptInput.current?.focus();
               }}
-              className="studio-glass grid min-h-37 cursor-pointer content-start gap-3 rounded-xl border border-[#b990ed]/25 p-4 text-left transition-colors hover:border-[#946bbc] hover:bg-[#271b37]/30 motion-reduce:transition-none"
+              className="studio-glass grid min-h-37 cursor-pointer content-start gap-3 rounded-xl border border-[#9de0dd]/25 p-4 text-left transition-colors hover:border-[#76b1ae] hover:bg-[#1f3332]/30 motion-reduce:transition-none"
             >
-              <span className="flex items-center justify-between gap-2 text-[#cdb2f8]">
+              <span className="flex items-center justify-between gap-2 text-[#bceeec]">
                 <Icon size={21} aria-hidden="true" />
                 <ArrowRight size={17} aria-hidden="true" />
               </span>
               <span className="grid gap-1">
                 <span className="text-[15px] font-semibold">{title}</span>
-                <span className="text-sm leading-snug text-[#c9bdd5]">{description}</span>
+                <span className="text-sm leading-snug text-[#c0d2d1]">{description}</span>
               </span>
             </button>
           ))}
@@ -116,23 +105,21 @@ export function DashboardHome({
       </section>
 
       <section aria-labelledby="home-tools" className="grid gap-3">
-        <h2 id="home-tools" className="text-lg font-semibold">Stellar tools</h2>
+        <h2 id="home-tools" className="text-lg font-semibold">Supported blockchains</h2>
         <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-          {shortcuts.map(({ id, icon: Icon }) => (
-            <Link
-              key={id}
-              href={toolLink(id)}
-              scroll={false}
+          {projectChains.map((chain) => (
+            <a
+              key={chain}
+              href={chains[chain].docs}
+              target="_blank"
+              rel="noreferrer"
               data-sky-target=""
-              onNavigate={(event) => {
-                if (!allowTools()) event.preventDefault();
-              }}
-              className="flex items-center gap-2.5 rounded-lg border border-[#392b49] bg-[#171021]/75 p-3 text-sm text-[#e6d7f8] transition-colors hover:border-[#946bbc] hover:bg-[#271b37]/90 motion-reduce:transition-none"
+              className="flex items-center gap-2.5 rounded-lg border border-[#2f4544] bg-[#121f1e]/75 p-3 text-sm text-[#dcf3f2] transition-colors hover:border-[#76b1ae] hover:bg-[#1f3332]/90 motion-reduce:transition-none"
             >
-              <Icon size={16} aria-hidden="true" className="shrink-0 text-[#c9a8f3]" />
-              {tools[id].title}
+              <Layers3 size={16} aria-hidden="true" className="shrink-0 text-[#b3e8e6]" />
+              <span className="grid gap-0.5"><span>{chains[chain].name}</span><span className="text-xs text-neutral-400">{chains[chain].runtime}</span></span>
               <ArrowRight size={15} aria-hidden="true" className="ml-auto shrink-0" />
-            </Link>
+            </a>
           ))}
         </div>
       </section>

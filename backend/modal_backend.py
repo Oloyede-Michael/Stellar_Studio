@@ -13,45 +13,53 @@ import modal
 
 from contract_runtime import ACCEPTANCE_ROOT, STARTER, TEMPLATE_ROOT, UserRuntimes, acceptance_image
 from contract_agent import build_contract
+from chain_agent import authoring_image
+from chain_runtime import ROOT as CHAIN_PROJECTS
 from opencode_runner import build_with_opencode
 from studio_server import Handler, Studio, recovery_delay, run_build
 
-APP_NAME = "stella-studio-api"
+APP_NAME = os.environ.get("CHAINWORK_MODAL_APP", "chainwork-studio-api")
+STORE_PREFIX = APP_NAME.removesuffix("-api")
 LOGGER = logging.getLogger(__name__)
 PORT = 8090
 STORE = Path("/studio-data")
 app = modal.App(APP_NAME)
-projects = modal.Volume.from_name("stella-studio-projects", create_if_missing=True)
-activity = modal.Dict.from_name("stella-studio-build-activity", create_if_missing=True)
-recovery = modal.Dict.from_name("stella-studio-build-recovery", create_if_missing=True)
-pending_builds = modal.Dict.from_name("stella-studio-pending-builds", create_if_missing=True)
-finished_builds = modal.Dict.from_name("stella-studio-finished-builds", create_if_missing=True)
+projects = modal.Volume.from_name(f"{STORE_PREFIX}-projects", create_if_missing=True)
+activity = modal.Dict.from_name(f"{STORE_PREFIX}-build-activity", create_if_missing=True)
+recovery = modal.Dict.from_name(f"{STORE_PREFIX}-build-recovery", create_if_missing=True)
+pending_builds = modal.Dict.from_name(f"{STORE_PREFIX}-pending-builds", create_if_missing=True)
+finished_builds = modal.Dict.from_name(f"{STORE_PREFIX}-finished-builds", create_if_missing=True)
 JOB_PREFIX = "studio-"
 model_secret_name = os.environ.get("STELLA_MODEL_SECRET", "").strip()
 model_url_override = os.environ.get("STELLA_MODEL_URL_OVERRIDE", "").strip()
 agent_runner_name = os.environ.get("STELLA_AGENT_RUNNER", "opencode" if model_secret_name else "studio").strip()
 model_secrets = [modal.Secret.from_name(model_secret_name)] if model_secret_name else []
+sui_docs_secret = os.environ.get("CHAINWORK_SUI_DOCS_SECRET", "").strip()
+build_secrets = model_secrets + ([modal.Secret.from_name(sui_docs_secret)] if sui_docs_secret else [])
 
 
 def with_workspace_sources(base):
     return (
         # Modal imports this module again inside its containers. Keep the Secret selection identical.
-        base.env({"STELLA_MODEL_SECRET": model_secret_name,
+        base.env({"CHAINWORK_MODAL_APP": APP_NAME, "CHAINWORK_SUI_DOCS_SECRET": sui_docs_secret,
+                  "STELLA_MODEL_SECRET": model_secret_name,
                   "STELLA_AGENT_RUNNER": agent_runner_name,
                   "STELLA_MODEL_URL_OVERRIDE": model_url_override})
         .add_local_python_source("contract_runtime", "contract_agent", "stellar_reference", "studio_server",
-                                 "acceptance_policy", "opencode_runner")
+                                 "acceptance_policy", "opencode_runner", "chain_runtime", "chain_agent")
         .add_local_dir(STARTER, "/root/contracts/starter",
                        ignore=["target/**", "**/__pycache__/**", ".env*"])
         .add_local_dir(TEMPLATE_ROOT, "/root/contracts/templates", ignore=["**/__pycache__/**", ".env*"])
         .add_local_dir(ACCEPTANCE_ROOT, "/root/acceptance")
+        .add_local_dir(CHAIN_PROJECTS, "/root/chain_projects", ignore=["**/target/**", "**/out/**", "**/cache/**"])
         .add_local_dir(Path(__file__).resolve().parent / "docs" / "stellar", "/root/docs/stellar")
     )
 
 
-@app.function(image=with_workspace_sources(acceptance_image.pip_install("mcp==1.30.0")), timeout=5400,
-              retries=modal.Retries(max_retries=2, initial_delay=5.0), max_containers=2, secrets=model_secrets)
-def build_workspace(owner, project_id, sources, prompt, acceptance_profile=None, *, job_id=None, resume=None):
+@app.function(image=with_workspace_sources(authoring_image(acceptance_image.pip_install("mcp==1.30.0"))), timeout=5400,
+              retries=modal.Retries(max_retries=2, initial_delay=5.0), max_containers=2, secrets=build_secrets)
+def build_workspace(owner, project_id, sources, prompt, acceptance_profile=None, *, job_id=None, resume=None,
+                    chain="stellar"):
     build_id = modal.current_function_call_id()
     if job_id:
         # Wait for the dispatcher to register this call before using the GPU.
@@ -73,21 +81,22 @@ def build_workspace(owner, project_id, sources, prompt, acceptance_profile=None,
         return run_build(runtimes, owner, project_id, sources, prompt,
                          lambda events: activity.put(build_id, events), acceptance_profile=acceptance_profile,
                          agent_runner=runner, recovery=(recovery.get(build_id) or resume) if prompt else None,
-                         save_recovery=lambda saved: recovery.put(build_id, saved))
+                         save_recovery=lambda saved: recovery.put(build_id, saved), chain=chain)
     finally:
         try:
-            runtimes.close(user_id=owner, project_id=project_id)
+            runtimes.close(user_id=owner, project_id=project_id, chain=chain)
         except modal.exception.Error:
             LOGGER.warning("Could not release the build sandbox")
 
 
-def enqueue_build(owner, project_id, sources, prompt, acceptance_profile, *, previous_call_id=None):
+def enqueue_build(owner, project_id, sources, prompt, acceptance_profile, *, previous_call_id=None, chain="stellar"):
     inputs = (owner, project_id, sources, prompt, acceptance_profile)
+    chain_args = {"chain": chain} if chain != "stellar" else {}
     if not prompt:
-        return build_workspace.spawn(*inputs).object_id
+        return build_workspace.spawn(*inputs, **chain_args).object_id
     job_id = JOB_PREFIX + uuid4().hex
     pending_builds.put(job_id, {"inputs": inputs, "call_id": previous_call_id,
-                                "retry_at": 0, "retries": 0, "resume": None})
+                                "retry_at": 0, "retries": 0, "resume": None, **chain_args})
     try:
         dispatch_builds.spawn()
     except modal.exception.Error:
@@ -112,10 +121,11 @@ def verified_result(result):
 
 
 def advance_build(job_id, job, now):
+    chain_args = {"chain": job["chain"]} if "chain" in job else {}
     call_id = job["call_id"]
     if not call_id:
         if job["retry_at"] <= now:
-            call = build_workspace.spawn(*job["inputs"], job_id=job_id, resume=job["resume"])
+            call = build_workspace.spawn(*job["inputs"], job_id=job_id, resume=job["resume"], **chain_args)
             pending_builds.put(job_id, {**job, "call_id": call.object_id})
         return
     try:
@@ -137,7 +147,7 @@ def advance_build(job_id, job, now):
     pending_builds.put(job_id, {
         "inputs": (*inputs[:2], sources, *inputs[3:]), "call_id": None,
         "retry_at": now + recovery_delay(attempts - 1), "retries": attempts,
-        "resume": {"sources": sources, "diagnostics": saved.get("diagnostics", ""), "next_turn": 1},
+        "resume": {"sources": sources, "diagnostics": saved.get("diagnostics", ""), "next_turn": 1}, **chain_args,
     })
     recovery.pop(call_id, None)
 
@@ -186,7 +196,7 @@ def fetch_activity(build_id):
     max_containers=1,
     secrets=model_secrets,
 )
-@modal.web_server(PORT, label="stella-studio-api", startup_timeout=60, requires_proxy_auth=True)
+@modal.web_server(PORT, label=APP_NAME, startup_timeout=60, requires_proxy_auth=True)
 def workspace_api():
     Handler.studio = Studio(STORE / "studio.sqlite3", spawn_build=enqueue_build,
                             fetch_build=fetch_build, fetch_activity=fetch_activity, fetch_recovery=recovery.get,

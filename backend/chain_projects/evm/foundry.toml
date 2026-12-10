@@ -1,0 +1,11 @@
+[profile.default]
+src = "src"
+test = "test"
+solc = "0.8.30"
+evm_version = "cancun"
+optimizer = true
+offline = true
+remappings = ["@openzeppelin/=lib/openzeppelin-contracts/", "forge-std/=lib/forge-std/src/"]
+
+[fuzz]
+runs = 128

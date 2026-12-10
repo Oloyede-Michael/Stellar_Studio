@@ -79,6 +79,18 @@ async function main() {
       await crowdfunding(frame);
       console.log('Crowdfunding browser checks passed for campaign creation, pledging, collection, and refunds.');
     }
+    if (suite === 'event-check-in') {
+      const count = frame.locator('#count');
+      await frame.getByRole('button', { name: 'Check in', exact: true }).click();
+      assert.equal(await count.textContent(), '1 guest checked in');
+      assert.equal(await frame.getByRole('button', { name: 'Already checked in' }).isDisabled(), true);
+      await frame.getByLabel('Try as').selectOption('Jordan');
+      await frame.getByRole('button', { name: 'Check in', exact: true }).click();
+      assert.equal(await count.textContent(), '2 guests checked in');
+      await frame.getByLabel('Try as').selectOption('Avery');
+      assert.equal(await frame.getByRole('button', { name: 'Already checked in' }).isDisabled(), true);
+      console.log('Event check-in preview passed for two guests and duplicate check-ins.');
+    }
     await frame.locator('button:visible, input:visible').evaluateAll((controls) => {
       for (const control of controls) {
         const form = control.form;

@@ -3,7 +3,7 @@ import { cva, type VariantProps } from "class-variance-authority";
 import { cn } from "@/lib/utils";
 
 export const inputVariants = cva(
-  "py-2 px-2.25 border border-[#3b3048] rounded-lg bg-[#0e0b14] text-[#f1edf7] text-[13px]",
+  "py-2 px-2.25 border border-[#334544] rounded-lg bg-[#0c1312] text-[#eef6f5] text-[13px]",
 );
 
 export interface InputProps
