@@ -23,6 +23,9 @@ GUIDES = {
         "Use native Rust and solana-program 2.3.0 with cargo build-sbf, an entrypoint, and #[cfg(test)] mod tests. "
         "Use program-derived addresses for state. Validate owners, signer flags, writable accounts, seeds, and "
         "instruction bytes before mutation. Derive authority from the checked accounts. Do not hardcode a program ID. "
+        "In Rust unit tests, build AccountInfo values inside the test from owned keys, lamport balances, and data buffers "
+        "that survive the invocation. If a helper returns AccountInfo<'a>, borrow every input as &'a or &'a mut. "
+        "Do not return accounts borrowing temporaries or use 'static to work around an invariant borrow. "
         "See https://solana.com/developers/docs/core/accounts.",
         "https://mcp.solana.com/mcp", "Solana_Documentation_Search",
         {
@@ -167,6 +170,7 @@ def build_chain(prompt, runtime, endpoint, report, *, acceptance_profile=None):
     messages = [system, context()]
     verified = None
     last_checked = None
+    report("Studio is drafting your project")
 
     def verify():
         nonlocal verified, last_checked
@@ -175,7 +179,16 @@ def build_chain(prompt, runtime, endpoint, report, *, acceptance_profile=None):
         if last_checked != sources:
             verified = runtime.build_and_test(report)
             last_checked = sources.copy()
-        return build_output(verified)
+        diagnostics = build_output(verified)
+        log = diagnostics.get("log", "")
+        if chain == "solana" and "lifetime may not live long enough" in log and "AccountInfo" in log:
+            diagnostics["repair_guidance"] = (
+                "The runtime compiled the program. Repair the borrow in the Rust test fixture. "
+                "Build AccountInfo inline in the test, or give every borrowed key, owner, balance, and byte buffer "
+                "the same named lifetime as the return value. For example, program: &'a Pubkey when returning "
+                "[AccountInfo<'a>; N]. Keep the existing behavioral assertions."
+            )
+        return diagnostics
 
     for _ in range(14):
         try:
